@@ -1,0 +1,93 @@
+# Base Hono Worddrip
+
+A Telegram bot for learning the "1000 basic words" vocabulary, running on **Cloudflare Workers** with [Hono](https://hono.dev). It is the port of the Google Apps Script project `base_gas_typescript`, structured like `base-hono-buzz`.
+
+## ✨ Features
+
+- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted) and **Next Word**.
+- Lessons and words come from Supabase; each chat's position is kept in Workers KV.
+- Only the chat in `TELEGRAM_CHAT_ID` is served; the webhook only accepts Telegram's secret-token header.
+- Admin endpoints to set and check the Telegram webhook (replacing `?method=setWebhook` / `checkWebhook` of the GAS web app).
+- Typed end to end (TypeScript, Zod), OpenAPI docs at `/docs` (off by default), Vitest tests, GitHub Actions deploy, `pnpm release`.
+
+## 🚀 Quick start
+
+```bash
+pnpm install
+cp .env.example .env     # fill in the values (see docs/deployment.md)
+pnpm typecheck && pnpm test && pnpm build
+pnpm start:dev           # cf dev (humans only)
+```
+
+Deploy and connect Telegram: see [docs/deployment.md](docs/deployment.md#first-deploy).
+
+```bash
+pnpm run deploy
+curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $ADMIN_API_KEY"
+```
+
+## 🔑 Environment
+
+| Name | Purpose |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | bot token from @BotFather |
+| `TELEGRAM_CHAT_ID` | the one chat the bot answers |
+| `TELEGRAM_WEBHOOK_SECRET` | secret Telegram sends with every webhook call |
+| `SUPABASE_URL`, `SUPABASE_API_KEY` | vocabulary store (URL and anon key) |
+| `ADMIN_API_KEY` | bearer key for the admin endpoints (`pnpm generate:key`) |
+| `SWAGGER_ENABLED`, `SWAGGER_USER`, `SWAGGER_PASSWORD` | optional API docs behind Basic auth |
+
+The KV namespace `STATE` is declared in `cloudflare.config.ts`.
+
+## 🌐 Routes
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| GET `/`, `/health` | public | liveness and version |
+| POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` | Telegram updates |
+| POST `/telegram/webhook/set` | bearer `ADMIN_API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
+| GET `/telegram/webhook/info` | bearer `ADMIN_API_KEY` | webhook state and last error |
+| GET `/docs`, `/docs-json` | Basic auth, if enabled | OpenAPI / Swagger UI |
+
+Responses use the envelope `{ success, data, message, timestamp }` or `{ success: false, error: { code, message }, timestamp }`; details in [docs/architecture.md](docs/architecture.md).
+
+## 🧰 Command reference
+
+| Command | What it does |
+|---|---|
+| `pnpm start:dev` | `cf dev` |
+| `pnpm typecheck` | regenerate `Env` types and run `tsc` |
+| `pnpm test` | Vitest |
+| `pnpm build` | `cf build` |
+| `pnpm run deploy` | `cf deploy` |
+| `pnpm generate:key` | print a random key (writes nothing) |
+| `pnpm release [bump] [--dry-run]` | bump, tag and push; the tag deploys |
+| `pnpm manage [action]` | interactive script menu |
+
+## 🏗️ Project structure
+
+```
+src/
+  index.ts, app.ts          entrypoint and app factory
+  routes/                   health, telegram-webhook, telegram-admin
+  services/                 lesson, word, telegram-template, telegram-bot (rules)
+  repositories/             Vocabulary (Supabase), Chat (Telegram), State (KV) + ports
+  lib/                      telegram.ts, supabase.ts clients
+  models/ constants/ schemas/
+  common/                   http, auth, testing fakes, case, version
+test/                       Vitest specs
+docs/                       architecture, standards, deployment, AI rules, OpenSpec
+```
+
+## 🔄 Porting notes (GAS → Workers)
+
+| Google Apps Script | Cloudflare Worker |
+|---|---|
+| `doPost(e)` | `POST /telegram/webhook` (secret header) |
+| `doGet ?method=setWebhook / checkWebhook` | `POST /telegram/webhook/set`, `GET /telegram/webhook/info` |
+| `PropertiesService` script properties | Workers KV `STATE`, keyed per chat |
+| `UrlFetchApp` | `fetch` through `httpRequest` |
+| `AppConstants` (keys in source) | secret bindings |
+| replies always to `TELEGRAM_ME_ID` | replies to the update's chat, only if it is `TELEGRAM_CHAT_ID` |
+| `LoggerUtil` tags | none; unexpected errors are logged by the error handler |
+| rollup + babel + clasp, `scripts/*.sh` | Vite + `cf`, `pnpm release`, GitHub Actions |

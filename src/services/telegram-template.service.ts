@@ -1,0 +1,87 @@
+import { TelegramKeys } from '../constants/telegram-keys.ts'
+import { escapeMarkdownV2 } from '../lib/telegram.ts'
+import type { InlineKeyboardButton, LessonDataModel, LessonModel, WordModel } from '../models/vocabulary.ts'
+
+const button = (text: string, data: string): InlineKeyboardButton => ({ text, callback_data: data })
+
+export const reloadButton = (): InlineKeyboardButton => button('🔄 Reload', TelegramKeys.LESSONS_RELOAD_ACTION)
+
+/** Two lesson buttons per row, then a Previous / page / Next row (or a Reload button past the last page). */
+export function lessonListKeyboard(data: LessonDataModel): InlineKeyboardButton[][] {
+  const buttons = data.data.map((lesson) =>
+    button(`${lesson.sort}. ${lesson.title.toUpperCase()} (${lesson.viTitle})`, `lesson_${lesson.id}`)
+  )
+  const rows: InlineKeyboardButton[][] = []
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2))
+
+  const { currentPage, totalPages } = data
+  if (currentPage > totalPages) {
+    rows.push([reloadButton()])
+    return rows
+  }
+  const canPrevious = currentPage > 1
+  const canNext = currentPage < totalPages
+  rows.push([
+    button(canPrevious ? '⬅️ Previous' : '🛑 Previous', canPrevious ? TelegramKeys.LESSON_PREVIOUS_PAGE : TelegramKeys.NO_ACTION),
+    button(`${currentPage} / ${totalPages}`, TelegramKeys.NO_ACTION),
+    button(canNext ? 'Next ➡️' : '🛑 Next', canNext ? TelegramKeys.LESSON_NEXT_PAGE : TelegramKeys.NO_ACTION)
+  ])
+  return rows
+}
+
+export const lessonListText = '⭐️ Please choose a lesson:'
+export const noLessonsText = escapeMarkdownV2('🫙 No lessons available. Please reload.')
+export const chooseLessonFirstText = escapeMarkdownV2('📚 Please choose a lesson first: /all_lessons')
+
+export function selectedLessonText(lesson: LessonModel): string {
+  return (
+    `✅ You have selected the lesson: *${escapeMarkdownV2(lesson.title)}* \\- \\(_${escapeMarkdownV2(lesson.viTitle)}_\\)\n` +
+    `This lesson contains *${lesson.totalWord}* words\\.\n` +
+    `${'\\-'.repeat(90)}\n` +
+    '📚 To start learning, please click the button below\\.\n' +
+    '🎉 Happy learning\\!'
+  )
+}
+
+export const startLearningKeyboard = (): InlineKeyboardButton[][] => [
+  [button('🔙 Back to Categories', TelegramKeys.BACK_TO_LESSONS), button('🚀 Start Learning', TelegramKeys.START_LEARNING)]
+]
+
+export const wordMeaningKeyboard = (): InlineKeyboardButton[][] => [
+  [button('♥️ Remember', TelegramKeys.REMEMBER_WORD), button('Next Word ➡️', TelegramKeys.NEXT_WORD)]
+]
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * The example sentence in MarkdownV2 with the studied word in bold capitals. A phrase matches exactly; a single
+ * word also matches its plural, -ing, -ed (with a doubled last letter) and -ion forms.
+ */
+export function highlightWordInSentence(sentence: string, word: string): string {
+  try {
+    const escaped = escapeRegExp(word)
+    const regex = word.includes(' ')
+      ? new RegExp(`\\b${escaped}\\b`, 'gi')
+      : new RegExp(`\\b${escaped}(s|es|${escapeRegExp(word.slice(-1))}?(ing|ed)|ion|ions)?\\b`, 'gi')
+
+    const parts: string[] = []
+    let last = 0
+    for (const match of sentence.matchAll(regex)) {
+      if (match.index > last) parts.push(escapeMarkdownV2(sentence.slice(last, match.index)))
+      parts.push(`*${escapeMarkdownV2(match[0].toUpperCase())}*`)
+      last = match.index + match[0].length
+    }
+    if (last < sentence.length) parts.push(escapeMarkdownV2(sentence.slice(last)))
+    return parts.join('')
+  } catch {
+    return escapeMarkdownV2(sentence)
+  }
+}
+
+export function wordMeaningText(word: WordModel): string {
+  return (
+    `*${escapeMarkdownV2(word.enWord.toUpperCase())}* \\- _${escapeMarkdownV2(word.phonetic)}_\n` +
+    `💡\\(${escapeMarkdownV2(word.enPosition)}\\) ${escapeMarkdownV2(word.meaning)}\n` +
+    `📖 Ex: ${highlightWordInSentence(word.sentenceEn, word.enWord)}\n`
+  )
+}

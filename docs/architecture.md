@@ -1,0 +1,85 @@
+# Architecture
+
+A Hono app on Cloudflare Workers that runs the Worddrip Telegram bot. It replaces the Google Apps Script project `base_gas_typescript`: `doPost` became `POST /telegram/webhook`, `doGet?method=setWebhook|checkWebhook` became `POST /telegram/webhook/set` and `GET /telegram/webhook/info`, Script Properties became Workers KV, and `UrlFetchApp` became `fetch` through `httpRequest`.
+
+## Bot behaviour
+
+| Input | Result |
+|---|---|
+| message `/all_lessons` (also `/all_lessons@Bot`) | first page of lessons (10 per page, two buttons per row, then Previous / `n / total` / Next) |
+| button `lesson_next_page`, `lesson_previous_page` | next or previous lesson page (never below page 1; past the last page shows a Reload button) |
+| button `back_to_lessons`, `lesson_reload_action` | first page of lessons |
+| button `lesson_<id>` | selects the lesson, sends the lesson card with Back / Start Learning |
+| button `start_learning`, `next_word` | next word of the selected lesson as a photo card (text card if the picture is missing); after the last word it starts over; with no lesson selected it asks for `/all_lessons` |
+| button `no_action`, `remember_word`, anything else | acknowledged, nothing sent (`remember_word` was never implemented in the GAS version either) |
+
+Every button press is acknowledged with `answerCallbackQuery`. **Only the chat in `TELEGRAM_CHAT_ID` is served**: updates from any other chat are acknowledged and ignored (the GAS version always replied to a hard-coded id). Messages are Telegram MarkdownV2; every dynamic value is escaped with `escapeMarkdownV2`.
+
+## Layers
+
+```
+routes → services → repositories (abstract ports)
+   ↘ common/ (http, auth)   ├─ VocabularyRepository → SupabaseVocabularyRepository → lib/supabase.ts (PostgREST RPC + storage)
+                            ├─ ChatRepository       → TelegramChatRepository       → lib/telegram.ts (Bot API)
+                            ├─ StateRepository      → KvStateRepository            (Workers KV binding STATE)
+                            └─ In-memory fakes of all three (common/testing/fakes.ts, tests)
+
+app.ts builds the three repositories per request from c.env (or takes createApp({ bot }) in tests) and puts them on c.var.bot
+```
+
+This is the repository-service pattern: routes are thin, **services hold the rules and depend only on the abstract repositories**, and a repository hides the store or channel. The layout is **by layer, not by feature**.
+
+| Folder | Holds | Rules |
+|---|---|---|
+| `src/index.ts` | the Worker entrypoint | `export default createApp()`. `cloudflare.config.ts` loads it. |
+| `src/app.ts` | `createApp(deps?)` | Injects `c.var.bot` (`BotDeps`: `chat`, `vocab`, `state`), mounts the routes and the two auth middlewares. |
+| `src/routes/` | `x.route.ts` | `OpenAPIHono<AppEnv>` sub-apps built with `createRoute`. Thin: validate, call a service or a `lib/` function, return `ok(...)`. |
+| `src/repositories/` | `x.repository.ts` | One abstract class per port plus its implementation(s). No business rules; they throw `AppError` for failures. |
+| `src/services/` | `x.service.ts` | Rules: `lesson.service.ts` and `word.service.ts` (paging and selection, state per chat), `telegram-template.service.ts` (messages and keyboards), `telegram-bot.service.ts` (`handleUpdate`, the dispatcher). Plain functions that take the abstract repositories as arguments; they never read `c`, `env` or `lib/*`. |
+| `src/lib/` | `telegram.ts`, `supabase.ts` | External clients, built on `httpRequest`, no Hono imports. Failures are fixed-message 502s (`TELEGRAM_ERROR`, `SUPABASE_ERROR`) that never contain the bot token, URL or key. |
+| `src/models/` | `vocabulary.ts` | Plain types: `LessonModel`, `WordModel`, paging and keyboard types. |
+| `src/constants/` | `telegram-keys.ts` | Button `callback_data` keys, page sizes. |
+| `src/schemas/` | `x.schema.ts` | Zod request schemas (`telegramUpdateSchema`). |
+| `src/common/http/` | envelope, error codes, validation, error handler, `httpRequest`, OpenAPI helpers, docs | Shared by every route; import it, never rebuild a response or error by hand. |
+| `src/common/auth/` | `auth.middleware.ts`, `webhook-secret.middleware.ts`, `safe-equal.ts` | The bearer and webhook-secret checks and the constant-time `safeEqual`. |
+| `src/common/case.ts` | `keysToCamel` | Supabase answers in snake_case; repositories convert it. |
+| `src/common/testing/` | `fakes.ts` | `InMemoryChatRepository`, `InMemoryStateRepository`, `InMemoryVocabularyRepository`. |
+| `test/` | `*.spec.ts` | See [coding-standards.md](coding-standards.md). |
+
+Use the generated `Env` type (`pnpm typecheck` regenerates it from `cloudflare.config.ts`); never hand-write the bindings type.
+
+## Bot state
+
+Keys in the `STATE` KV namespace, all per chat id (JSON values), so chats never share a position:
+
+| Key | Value |
+|---|---|
+| `lesson-paging:<chatId>` | `{ currentPage, totalPages }` of the lesson list |
+| `selected-lesson:<chatId>` | the selected `LessonModel` |
+| `word-paging:<chatId>` | `{ lesson, currentPage, totalPages }` (one word per page); a different selected lesson restarts at page 1 |
+
+KV is eventually consistent across locations; for a single-user bot that is fine. If concurrent presses on several locations ever matter, move state to a Durable Object or D1.
+
+## HTTP contract
+
+- **Success**: `{ success: true, data, message, timestamp }` through `ok(c, data)`.
+- **Failure**: `{ success: false, error: { code, message, details?, ...extra }, timestamp }` with a stable `ErrorCode` (`TELEGRAM_ERROR`, `SUPABASE_ERROR`, `NOT_CONFIGURED`, `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `UNPROCESSABLE`, `INTERNAL_ERROR`); callers branch on `code`. `err(status, code, message, extra?)` builds it; `retryAfterSeconds` also sets `Retry-After`.
+- **Validation**: 422 `VALIDATION_ERROR` with `error.details: [{ field, issue }]`; a body that is not JSON is also 422.
+- Unknown route: 404 `NOT_FOUND`. Unexpected errors: 500 `INTERNAL_ERROR` "Something went wrong.", logged with their stack.
+- **The webhook is the exception to "errors are errors"**: once the secret and body are valid, `POST /telegram/webhook` always answers 200 (`{ handled }`) and logs a failure while answering, because any non-2xx makes Telegram redeliver the same update.
+
+## Routes
+
+| Method and path | Auth | Notes |
+|---|---|---|
+| GET `/`, GET `/health` | public | `{ status: "ok", version }` |
+| POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET` | a Telegram `Update`; answers `{ handled }` |
+| POST `/telegram/webhook/set` | bearer `ADMIN_API_KEY` | body `{ url? }` (https); default is this Worker's `/telegram/webhook`; calls `setWebhook` with the secret token and `allowed_updates: [message, callback_query]`; answers `{ url }` |
+| GET `/telegram/webhook/info` | bearer `ADMIN_API_KEY` | `{ url, pendingUpdateCount, lastErrorMessage }` from `getWebhookInfo` |
+| GET `/docs`, `/docs-json` | off unless `SWAGGER_ENABLED=true`, then Basic auth (none on localhost) | Swagger UI and the OpenAPI 3.1 document |
+
+## Auth
+
+- The webhook is protected by Telegram's secret-token header; the admin routes by the bearer key. They are separate secrets and neither opens the other's routes. Both compare in constant time (`safeEqual`, SHA-256 of both sides), give one identical 401 for every failure, run before body validation, and fail closed when the secret is unset or empty.
+- Protected paths are listed explicitly in `src/app.ts` so unknown paths still answer 404.
+- `TELEGRAM_BOT_TOKEN`, `SUPABASE_API_KEY` and the secrets above are server-side bindings; no value appears in a response, log or error.

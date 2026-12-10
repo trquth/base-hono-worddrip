@@ -1,0 +1,32 @@
+{
+  "name": "base-hono-worddrip",
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "start:dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && tsc",
+    "release": "bash scripts/release.sh",
+    "manage": "bash scripts/manage.sh",
+    "generate:key": "node scripts/generate-api-key.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/swagger-ui": "0.6.3",
+    "@hono/zod-openapi": "1.6.4",
+    "hono": "^5.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-rc.10",
+    "@hono/cli": "^1.0.0",
+    "@types/node": "26.6.11",
+    "cf": "^1.0.0-rc.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

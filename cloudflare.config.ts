@@ -1,0 +1,29 @@
+import { bindings, defineConfig } from 'cf/config'
+import * as entrypoint from './src/index.ts' with { type: 'cf-worker' }
+
+export default defineConfig({
+  worker: {
+    name: 'base-hono-worddrip',
+    compatibilityDate: '2026-10-06',
+    entrypoint,
+    env: {
+      // Per-chat bot state (current lesson page, selected lesson, word position).
+      STATE: bindings.kv(),
+      // Secrets: local values go in .env (see .env.example).
+      TELEGRAM_BOT_TOKEN: bindings.secret(),
+      // The only chat the bot answers; updates from any other chat are ignored.
+      TELEGRAM_CHAT_ID: bindings.secret(),
+      // Sent by Telegram in X-Telegram-Bot-Api-Secret-Token on every webhook call; also given to setWebhook.
+      TELEGRAM_WEBHOOK_SECRET: bindings.secret(),
+      // Vocabulary store: project URL (https://<ref>.supabase.co) and its anon key.
+      SUPABASE_URL: bindings.secret(),
+      SUPABASE_API_KEY: bindings.secret(),
+      // Bearer key for the admin endpoints (/telegram/webhook/set, /telegram/webhook/info).
+      ADMIN_API_KEY: bindings.secret(),
+      // API docs (/docs, /docs-json): off unless SWAGGER_ENABLED is "true"; then behind Basic auth.
+      SWAGGER_ENABLED: bindings.secret(),
+      SWAGGER_USER: bindings.secret(),
+      SWAGGER_PASSWORD: bindings.secret()
+    }
+  }
+})

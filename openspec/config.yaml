@@ -1,0 +1,11 @@
+schema: spec-driven
+
+context: |
+  Worddrip (Hono on Cloudflare Workers, pnpm). A Telegram bot that teaches the "1000 basic words" vocabulary,
+  ported from the Google Apps Script project base_gas_typescript. A change is named `<type>-<capability>-<MM-YY>`
+  (type: feat, fix, refactor, perf, docs, test, chore; date = month and year it was opened), for example
+  `feat-bot-webhook-12-26`. Its spec is `specs/<capability>/spec.md`, where the capability is a stable
+  kebab-case noun phrase with no type and no date (`bot-webhook`, `telegram-client`). A change that only
+  modifies an archived capability uses MODIFIED requirements that restate the whole requirement and keep its
+  scenario names. Scenarios name the HTTP method and path, the status and the ErrorCode, and quote
+  user-visible messages exactly. Write artifacts in English. Full rules: docs/openspec.md.

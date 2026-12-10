@@ -1,0 +1,130 @@
+# Deploys the Worker to Cloudflare when a version tag like v1.2.3 is pushed (other tags, e.g. vtest, are ignored),
+# normally with `pnpm release`, or by hand from the Actions tab on main. Typecheck, test and build run first;
+# the deploy job then ships exactly that build. Needs the repository secrets CLOUDFLARE_API_TOKEN (Edit Cloudflare
+# Workers) and CLOUDFLARE_ACCOUNT_ID. The Worker's own secrets (bot token, API keys...) are set once by hand
+# with the cf CLI and are never touched here. Optional: the WORKER_URL variable links the live URL.
+name: Deploy to Cloudflare
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Typecheck, test and build
+    # Manual runs deploy main only; tag runs are checked against main below.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_SEND_TELEMETRY: 'false'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, to check the tag is on main
+
+      - name: Require the tagged commit to be on main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points at a commit that is not on main. Tag a commit on main to deploy."
+            exit 1
+          fi
+
+      - name: Set up pnpm (version from packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      # The build output lives in the hidden folder .cloudflare/output, so hidden files must be included.
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-output
+          path: .cloudflare/output
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CF_SEND_TELEMETRY: 'false'
+
+    # Shows each run under the repository's Deployments, linked to the live Worker when WORKER_URL is set
+    environment:
+      name: production
+      url: ${{ vars.WORKER_URL }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm (version from packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudflare-output
+          path: .cloudflare/output
+
+      - name: Check Cloudflare secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error title=Cloudflare secrets missing::Add repository secret(s):$missing — Settings → Secrets and variables → Actions → New repository secret. See README → CI and automatic deploys."
+            exit 1
+          fi
+          echo "Cloudflare secrets are set."
+
+      - name: Check the build (dry run)
+        run: pnpm exec cf deploy --prebuilt --dry-run
+
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec cf deploy --prebuilt
