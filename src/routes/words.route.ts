@@ -37,9 +37,11 @@ const nextRoute = createRoute({
   tags: ['Words'],
   summary: "Next word of the chat's lesson",
   description:
-    "The word the bot's Next Word button would send for `TELEGRAM_CHAT_ID`, with its picture URL and AI example " +
-    '(null when Gemini is off or fails). It saves the progress exactly as the button does; nothing is sent to Telegram. ' +
-    '`status` is `word`, `done` (every word of the lesson has been shown) or `no-lesson` (pick one with /all_lessons).',
+    'The next word for `TELEGRAM_CHAT_ID`, with its picture URL and AI example (null when Gemini is off or fails). ' +
+    'It saves the progress as the Next Word button does; nothing is sent to Telegram. With no lesson selected the first ' +
+    'lesson is selected; when a lesson is finished the next one is selected, and after the last word of the last lesson ' +
+    "every lesson's progress is reset and it starts again from the first. `status` is `word`, `done` (no lesson has any " +
+    'word) or `no-lesson` (the store has no lessons).',
   security: [{ Bearer: [] }],
   responses: {
     200: okResponse(nextWordResultSchema, 'The next word, or why there is none.'),
@@ -71,9 +73,11 @@ const sendRoute = createRoute({
   tags: ['Words'],
   summary: 'Send the next word to Telegram',
   description:
-    'Sends the next word of the selected lesson to `TELEGRAM_CHAT_ID`, exactly as the Next Word button does (card, ' +
-    'AI example, buttons; progress saved). Used by the Apps Script scheduler (`gas/`). `status`: `sent`, `done` (the ' +
-    'lesson-done message was sent) or `no-lesson` (the pick-a-lesson message was sent). Unlike the webhook, a Telegram ' +
+    'Sends the next word to `TELEGRAM_CHAT_ID` as the Next Word button sends a card (card, AI example, buttons; ' +
+    'progress saved). Used by the Apps Script scheduler (`gas/`). With no lesson selected the first one is selected; ' +
+    "when a lesson is finished it moves on to the next, and after the last lesson every lesson's progress is reset and " +
+    'it starts again from the first. `status`: `sent`, `done` (no lesson has any word; the lesson-done message was sent) ' +
+    'or `no-lesson` (the store has no lessons; the pick-a-lesson message was sent). Unlike the webhook, a Telegram ' +
     'or Supabase failure is returned (502), so the scheduler sees it.',
   security: [{ Bearer: [] }],
   responses: {

@@ -39,13 +39,24 @@ describe('auth', () => {
 })
 
 describe('POST /words/next', () => {
-  it('answers no-lesson when the chat has not picked a lesson', async () => {
-    const res = await next(botWithWords())
+  it('selects the first lesson when the chat has not picked one', async () => {
+    const bot = botWithWords()
+    const res = await next(bot)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      success: true,
+      data: { status: 'word', lesson: { id: 'lesson_id_1' }, word: { enWord: 'alpha' } }
+    })
+    expect(await bot.state.get('selected-lesson:42')).toMatchObject({ id: 'lesson_id_1' })
+  })
+
+  it('answers no-lesson when the store has no lessons', async () => {
+    const res = await next(makeBot())
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ success: true, data: { status: 'no-lesson' } })
   })
 
-  it('gives the next word with picture and example, saves progress, then done', async () => {
+  it('gives the next word with picture and example, saves progress, then starts the course again', async () => {
     const bot = botWithWords()
     bot.examples.example = { en: 'I see an alpha.', vi: 'Tôi thấy một alpha.' }
     bot.vocab.missingPictures.add('beta')
@@ -63,8 +74,26 @@ describe('POST /words/next', () => {
 
     expect(await (await next(bot)).json()).toMatchObject({ data: { status: 'word', word: { enWord: 'beta' }, pictureUrl: null } })
     expect(await (await next(bot)).json()).toMatchObject({ data: { word: { enWord: 'gamma' } } })
-    expect(await (await next(bot)).json()).toMatchObject({ data: { status: 'done', lesson: { id: 'lesson_id_1' }, total: 3 } })
+    // Lesson 2 has no words, so after the last word of lesson 1 the course starts again.
+    expect(await (await next(bot)).json()).toMatchObject({ data: { status: 'word', lesson: { id: 'lesson_id_1' }, word: { enWord: 'alpha' } } })
     expect(bot.chat.sent).toEqual([])
+  })
+
+  it('moves on to the next lesson when one is finished, and back to the first after the last', async () => {
+    const bot = makeBot(2, { lesson_id_1: [word('alpha')], lesson_id_2: [word('beta'), word('gamma')] })
+    const seen: string[] = []
+    for (let i = 0; i < 4; i++) {
+      const body = (await (await next(bot)).json()) as { data: { lesson: { id: string }; word: { enWord: string } } }
+      seen.push(`${body.data.lesson.id}:${body.data.word.enWord}`)
+    }
+    expect(seen).toEqual(['lesson_id_1:alpha', 'lesson_id_2:beta', 'lesson_id_2:gamma', 'lesson_id_1:alpha'])
+    expect(await bot.state.get('selected-lesson:42')).toMatchObject({ id: 'lesson_id_1' })
+    expect(await bot.state.get('word-progress:42:lesson_id_2')).toEqual({ currentPage: 0, totalPages: 0, seen: [] })
+  })
+
+  it('answers done only when no lesson has a word', async () => {
+    const bot = makeBot(2)
+    expect(await (await next(bot)).json()).toMatchObject({ data: { status: 'done', lesson: { id: 'lesson_id_1' }, total: 0 } })
   })
 
   it('still answers the word with example null when Gemini fails', async () => {
@@ -258,16 +287,24 @@ describe('POST /words/send', () => {
     expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'sent', word: 'beta' } })
   })
 
-  it('sends the lesson-done message after the last word', async () => {
-    const bot = makeBot(1, { lesson_id_1: [word('alpha')] })
+  it('after the last word of a lesson sends the first word of the next lesson, then starts over after the last lesson', async () => {
+    const bot = makeBot(2, { lesson_id_1: [word('alpha')], lesson_id_2: [word('beta')] })
     await selectLesson(bot.vocab, bot.state, '42', 'lesson_id_1')
-    await send(bot)
-    expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'done', total: 1 } })
-    expect(bot.chat.sent.at(-1)!.text).toContain('You have seen all')
+    const words: unknown[] = []
+    for (let i = 0; i < 3; i++) words.push(((await (await send(bot)).json()) as { data: { word: string } }).data.word)
+    expect(words).toEqual(['alpha', 'beta', 'alpha'])
+    expect(bot.chat.sent).toHaveLength(3)
+    expect(bot.chat.sent.every((m) => m.kind === 'photo' && !m.text.includes('You have seen all'))).toBe(true)
   })
 
-  it('sends the pick-a-lesson message when no lesson is selected', async () => {
+  it('starts with the first lesson when none is selected', async () => {
     const bot = botWithWords()
+    expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'sent', word: 'alpha' } })
+    expect(await bot.state.get('selected-lesson:42')).toMatchObject({ id: 'lesson_id_1' })
+  })
+
+  it('sends the pick-a-lesson message when the store has no lessons', async () => {
+    const bot = makeBot()
     expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'no-lesson' } })
     expect(bot.chat.sent[0]).toMatchObject({ kind: 'text', chatId: '42' })
     expect(bot.chat.sent[0]!.text).toContain('all\\_lessons')

@@ -48,12 +48,13 @@ The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 | Method and path | Auth | Purpose |
 |---|---|---|
 | GET `/`, `/health` | public | liveness and version |
+| GET `/favicon.svg`, `/favicon.ico` | public | the app icon (SVG) |
 | GET `/health/supabase` | bearer `API_KEY` | checks the Supabase connection: 200 `status: "connected"`, or 503 with `status: "error"`, the `reason` and a `hint` |
 | POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` | Telegram updates |
 | POST `/telegram/webhook/set` | bearer `API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
 | GET `/telegram/webhook/info` | bearer `API_KEY` | webhook state and last error |
-| POST `/words/next` | bearer `API_KEY` | next word of the chat's selected lesson (picture URL, AI example); saves progress like Next Word |
-| POST `/words/send` | bearer `API_KEY` | send the next word to the chat, like Next Word (used by the Apps Script scheduler) |
+| POST `/words/next` | bearer `API_KEY` | next word of the chat's selected lesson (picture URL, AI example); saves progress like Next Word; at a lesson's end moves on to the next lesson, and after the last lesson starts again from lesson 1 |
+| POST `/words/send` | bearer `API_KEY` | send the next word to the chat, like Next Word, moving on through the lessons and starting again after the last (used by the Apps Script scheduler) |
 | GET `/lessons` | bearer `API_KEY` | all lessons (id, title, Vietnamese title, order, word count), read-only |
 | GET `/lessons/{lessonId}/words` | bearer `API_KEY` | one page of a lesson's words (`?page=1&pageSize=10`, max 20), read-only |
 | POST `/words/example` | bearer `API_KEY` | Gemini example sentence and Vietnamese translation for any word (body `{ "word", "partOfSpeech"? }`) |

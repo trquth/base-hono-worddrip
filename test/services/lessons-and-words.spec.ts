@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getAllLessons, getFirstLessonsPage, getNextLessonsPage, getPreviousLessonsPage, selectLesson } from '../../src/services/lesson.service.ts'
-import { getLessonWords, nextWord, resetLessonProgress } from '../../src/services/word.service.ts'
+import { ensureSelectedLesson, getAllLessons, getFirstLessonsPage, getNextLessonsPage, getPreviousLessonsPage, selectLesson } from '../../src/services/lesson.service.ts'
+import { getLessonWords, nextWord, nextWordInCourse, resetLessonProgress } from '../../src/services/word.service.ts'
 import { makeBot, word } from '../helpers.ts'
 
 describe('lesson paging', () => {
@@ -139,5 +139,52 @@ describe('getAllLessons', () => {
 
   it('is empty without lessons', async () => {
     expect(await getAllLessons(makeBot(0).vocab)).toEqual({ total: 0, lessons: [] })
+  })
+})
+
+describe('ensureSelectedLesson', () => {
+  it('keeps the selected lesson, else selects the first, else null when there are no lessons', async () => {
+    const { vocab, state } = makeBot(2)
+    expect(await ensureSelectedLesson(vocab, state, 'c')).toMatchObject({ id: 'lesson_id_1' })
+    await selectLesson(vocab, state, 'c', 'lesson_id_2')
+    expect(await ensureSelectedLesson(vocab, state, 'c')).toMatchObject({ id: 'lesson_id_2' })
+    const empty = makeBot()
+    expect(await ensureSelectedLesson(empty.vocab, empty.state, 'c')).toBeNull()
+  })
+})
+
+describe('nextWordInCourse', () => {
+  const name = (r: Awaited<ReturnType<typeof nextWordInCourse>>) =>
+    r.kind === 'word' ? r.word.enWord : r.kind === 'done' ? `done:${r.total}` : r.kind
+  const course = () =>
+    makeBot(3, {
+      lesson_id_1: [word('alpha', 'lesson_id_1'), word('beta', 'lesson_id_1')],
+      lesson_id_3: [word('gamma', 'lesson_id_3')]
+    })
+
+  it('serves the selected lesson, skips an empty one, then starts the course again with every lesson reset', async () => {
+    const { vocab, state } = course()
+    const got: string[] = []
+    for (let i = 0; i < 5; i++) got.push(name(await nextWordInCourse(vocab, state, 'c')))
+    expect(got).toEqual(['alpha', 'beta', 'gamma', 'alpha', 'beta'])
+    expect(await state.get('selected-lesson:c')).toMatchObject({ id: 'lesson_id_1' })
+    expect(await state.get('word-progress:c:lesson_id_3')).toEqual({ currentPage: 0, totalPages: 0, seen: [] })
+  })
+
+  it('continues from a lesson finished with the button', async () => {
+    const { vocab, state } = course()
+    await selectLesson(vocab, state, 'c', 'lesson_id_1')
+    await nextWord(vocab, state, 'c')
+    await nextWord(vocab, state, 'c')
+    expect((await nextWord(vocab, state, 'c')).kind).toBe('done')
+    expect(name(await nextWordInCourse(vocab, state, 'c'))).toBe('gamma')
+    expect(await state.get('selected-lesson:c')).toMatchObject({ id: 'lesson_id_3' })
+  })
+
+  it('answers done when no lesson has a word, and no-lesson when there are no lessons', async () => {
+    const empty = makeBot(2)
+    expect(name(await nextWordInCourse(empty.vocab, empty.state, 'c'))).toBe('done:0')
+    const none = makeBot()
+    expect(name(await nextWordInCourse(none.vocab, none.state, 'c'))).toBe('no-lesson')
   })
 })

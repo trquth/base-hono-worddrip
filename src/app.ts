@@ -9,6 +9,7 @@ import { KvStateRepository } from './repositories/kv-state.repository.ts'
 import { SupabaseVocabularyRepository } from './repositories/supabase-vocabulary.repository.ts'
 import { TelegramChatRepository } from './repositories/telegram-chat.repository.ts'
 import { healthRoute } from './routes/health.route.ts'
+import { iconRoute } from './routes/icon.route.ts'
 import { telegramAdminRoute } from './routes/telegram-admin.route.ts'
 import { telegramWebhookRoute } from './routes/telegram-webhook.route.ts'
 import { wordsRoute } from './routes/words.route.ts'
@@ -53,6 +54,8 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
   // Only this health check reads Supabase, so only it needs the key; / and /health stay public.
   app.use('/health/supabase', authMiddleware)
   app.route('/', healthRoute)
+  // The favicon is public too: a fixed SVG, no store, no secret.
+  app.route('/', iconRoute)
 
   // Protected routes are listed explicitly, so health stays public and unknown paths still answer 404.
   app.use('/telegram/webhook', webhookSecretMiddleware)

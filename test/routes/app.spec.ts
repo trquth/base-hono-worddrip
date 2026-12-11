@@ -36,6 +36,16 @@ describe('health and unknown routes', () => {
   it('the docs are off unless SWAGGER_ENABLED is true', async () => {
     expect((await app.request('/docs-json', {}, ENV)).status).toBe(404)
   })
+
+  it("the docs page uses Swagger's default icon, not the app's", async () => {
+    const res = await app.request('http://localhost/docs', {}, { ...ENV, SWAGGER_ENABLED: 'true' } as Env)
+    expect(res.status).toBe(200)
+    const page = await res.text()
+    expect(page).toContain('<link rel="icon" type="image/png" sizes="32x32" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist/favicon-32x32.png" />')
+    expect(page).toContain('url: "/docs-json"')
+    expect(page).toContain('<div id="swagger-ui"></div>')
+    expect(page).not.toContain('/favicon.')
+  })
 })
 
 describe('POST /telegram/webhook', () => {

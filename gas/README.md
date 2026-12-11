@@ -1,6 +1,6 @@
 # Google Apps Script scheduler
 
-Sends a word to Telegram several times a day by calling the Worker's `POST /words/send`. Each call sends the next word of the selected lesson to the bot's chat, exactly as the **Next Word** button does: picture, AI example, buttons, and the progress is saved. When the lesson is finished it sends the "🎉 You have seen all…" message (Back to Lessons / Review again); with no lesson selected it sends "Please choose a lesson first: /all_lessons".
+Sends a word to Telegram several times a day by calling the Worker's `POST /words/send`. Each call sends the next word of the selected lesson to the bot's chat, exactly as the **Next Word** button does: picture, AI example, buttons, and the progress is saved. When the lesson is finished it moves on to the next lesson and sends its first word; after the last word of the last lesson every lesson is reset and it starts again from lesson 1; with no lesson selected it starts with the first lesson (the pick-a-lesson message is sent only if there are no lessons).
 
 | File | What |
 |---|---|

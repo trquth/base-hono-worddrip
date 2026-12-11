@@ -67,6 +67,22 @@ export async function getSelectedLesson(state: StateRepository, chatId: string):
   return state.get<LessonModel>(selectedKey(chatId))
 }
 
+/**
+ * The chat's selected lesson; with none selected, the first lesson of the store is selected and returned (the words
+ * API and the scheduler need no button press first). `null` only when the store has no lessons.
+ */
+export async function ensureSelectedLesson(
+  vocab: VocabularyRepository,
+  state: StateRepository,
+  chatId: string
+): Promise<LessonModel | null> {
+  const selected = await getSelectedLesson(state, chatId)
+  if (selected?.id) return selected
+  const first = (await vocab.getLessonsPaging(1, 1))[0]
+  if (!first?.id) return null
+  return selectLesson(vocab, state, chatId, first.id)
+}
+
 export async function getSelectedLessonId(state: StateRepository, chatId: string): Promise<string> {
   return (await getSelectedLesson(state, chatId))?.id ?? ''
 }

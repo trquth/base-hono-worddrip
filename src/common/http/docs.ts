@@ -1,4 +1,4 @@
-import { swaggerUI } from '@hono/swagger-ui'
+import { SwaggerUI } from '@hono/swagger-ui'
 import type { OpenAPIHono } from '@hono/zod-openapi'
 import { createMiddleware } from 'hono/factory'
 import { safeEqual } from '../auth/safe-equal.ts'
@@ -6,6 +6,28 @@ import { ErrorCode, err } from './error-code.ts'
 import { VERSION } from '../version.ts'
 
 const REALM = 'Worddrip API docs'
+
+/** Where `SwaggerUI` loads Swagger's CSS and JS from; the page takes Swagger's own favicons from the same place. */
+const SWAGGER_ASSETS = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist'
+
+/**
+ * The Swagger UI page. `@hono/swagger-ui`'s middleware writes no icon, so the browser would show the app's
+ * `/favicon.ico`; the docs keep Swagger's default icon instead.
+ */
+const DOCS_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="SwaggerUI" />
+<title>SwaggerUI</title>
+<link rel="icon" type="image/png" sizes="32x32" href="${SWAGGER_ASSETS}/favicon-32x32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="${SWAGGER_ASSETS}/favicon-16x16.png" />
+</head>
+<body>
+${SwaggerUI({ url: '/docs-json' })}
+</body>
+</html>`
 
 type DocsBindings = { Bindings: { SWAGGER_ENABLED?: string; SWAGGER_USER?: string; SWAGGER_PASSWORD?: string } }
 
@@ -64,5 +86,5 @@ export function mountDocs(app: OpenAPIHono<any>): void {
       description: 'Telegram vocabulary bot (1000 basic words) on Cloudflare Workers: webhook and admin endpoints.'
     }
   })
-  app.get('/docs', swaggerUI({ url: '/docs-json' }))
+  app.get('/docs', (c) => c.html(DOCS_HTML))
 }

@@ -23,7 +23,7 @@ import {
   wordMeaningKeyboard,
   wordMeaningText
 } from './telegram-template.service.ts'
-import { nextWord, resetLessonProgress, wordCard } from './word.service.ts'
+import { type NextWordResult, nextWord, nextWordInCourse, resetLessonProgress, wordCard } from './word.service.ts'
 
 export type BotDeps = {
   chat: ChatRepository
@@ -51,8 +51,12 @@ async function sendSelectedLesson(deps: BotDeps, chatId: string, lessonId: strin
 /** What one Next Word sent: a word card, the lesson-done message, or the pick-a-lesson message. */
 export type SentWord = { status: 'sent'; word: string } | { status: 'done'; total: number } | { status: 'no-lesson' }
 
+/** The Next Word button: the selected lesson's next word, or the lesson-done message at its end. */
 async function sendWord(deps: BotDeps, chatId: string): Promise<SentWord> {
-  const result = await nextWord(deps.vocab, deps.state, chatId)
+  return sendResult(deps, chatId, await nextWord(deps.vocab, deps.state, chatId))
+}
+
+async function sendResult(deps: BotDeps, chatId: string, result: NextWordResult): Promise<SentWord> {
   if (result.kind === 'no-lesson') {
     await deps.chat.sendText(chatId, chooseLessonFirstText)
     return { status: 'no-lesson' }
@@ -73,11 +77,12 @@ async function sendWord(deps: BotDeps, chatId: string): Promise<SentWord> {
 }
 
 /**
- * Sends the next word to the chat exactly as the Next Word button does (for the Apps Script scheduler). Unlike the
- * webhook, failures are thrown, so the caller sees them.
+ * Sends the next word of the course to the chat as the Next Word button sends a card (for the Apps Script scheduler).
+ * Unlike the button it never stops at the end of a lesson: it moves on to the next lesson, and after the last one it
+ * starts the course again (`nextWordInCourse`). Unlike the webhook, failures are thrown, so the caller sees them.
  */
-export function sendNextWord(deps: BotDeps, chatId: string): Promise<SentWord> {
-  return sendWord(deps, chatId)
+export async function sendNextWord(deps: BotDeps, chatId: string): Promise<SentWord> {
+  return sendResult(deps, chatId, await nextWordInCourse(deps.vocab, deps.state, chatId))
 }
 
 async function handleCallback(deps: BotDeps, chatId: string, command: string) {
