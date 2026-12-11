@@ -45,12 +45,13 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 
 ## Deploy with GitHub Actions
 
-`.github/workflows/deploy.yml` deploys when a version tag `vX.Y.Z` is pushed (or by hand from the Actions tab, on main). Two jobs:
+`.github/workflows/deploy.yml` deploys when a version tag `vX.Y.Z` is pushed (or by hand from the Actions tab, on main). Three jobs:
 
 1. `verify`: checks the tagged commit is on main, installs with `pnpm install --frozen-lockfile`, runs `pnpm typecheck`, `pnpm test` and `pnpm build`, and uploads `.cloudflare/output` as an artifact.
 2. `deploy` (environment `production`): downloads that build, checks the Cloudflare secrets, dry-runs `cf deploy --prebuilt --dry-run`, then `cf deploy --prebuilt`. What was tested is exactly what ships.
+3. `notify`: reports the result to Telegram through base-hono-buzz's reusable `notify.yml` (`POST /notify/telegram/build` on buzz): success with `Deployed vX.Y.Z` and the `WORKER_URL` link, or the failed stage (`Typecheck, test and build` or `Deploy to Cloudflare`), or cancelled. It runs on every outcome except a manual run off main (nothing ran), and gets only `NOTIFY_API_KEY`, never the Cloudflare secrets. Without the repository secret `NOTIFY_API_KEY` (buzz's key) it is skipped quietly.
 
-One-time setup: create a Cloudflare API token with **Edit Cloudflare Workers** (this account only), add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and set the Worker's own secrets with the `cf` CLI (the workflow never reads them). Optional: the repository variable `WORKER_URL` links the deployment.
+One-time setup: create a Cloudflare API token with **Edit Cloudflare Workers** (this account only), add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and set the Worker's own secrets with the `cf` CLI (the workflow never reads them). Optional: the repository variable `WORKER_URL` links the deployment (and the Telegram report), and the repository secret `NOTIFY_API_KEY` turns on the Telegram report.
 
 ## Apps Script scheduler
 
