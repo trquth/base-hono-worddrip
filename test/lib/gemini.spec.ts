@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { examplePrompt, generateExample } from '../../src/lib/gemini.ts'
+import { examplePrompt, generateExample, getModel } from '../../src/lib/gemini.ts'
 import { GeminiExampleRepository } from '../../src/repositories/gemini-example.repository.ts'
 import { word } from '../helpers.ts'
 
@@ -76,5 +76,57 @@ describe('GeminiExampleRepository', () => {
   it('asks Gemini when the key is set', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ok()))
     expect(await new GeminiExampleRepository(creds).generate(word('sentence'))).toEqual({ en: 'I read a sentence.', vi: 'Tôi đọc một câu.' })
+  })
+})
+
+describe('gemini connection check (getModel)', () => {
+  const googleError = (status: number, code: string, reason?: string) =>
+    new Response(
+      JSON.stringify({
+        error: { code: status, message: 'API key secret-gemini-key not valid', status: code, ...(reason ? { details: [{ reason }] } : {}) }
+      }),
+      { status }
+    )
+
+  it('looks the model up with the key in a header, and returns its name', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ name: 'models/gemini-test-model', displayName: 'Gemini Test' })))
+    vi.stubGlobal('fetch', f)
+    expect(await getModel(creds)).toEqual({ model: 'gemini-test-model', displayName: 'Gemini Test' })
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-test-model')
+    expect(url).not.toContain(creds.apiKey)
+    expect(init.method).toBe('GET')
+    expect(init.headers).toMatchObject({ 'x-goog-api-key': creds.apiKey })
+  })
+
+  it.each([
+    ['a wrong key (400 API_KEY_INVALID)', async () => googleError(400, 'INVALID_ARGUMENT', 'API_KEY_INVALID'), { reason: 'unauthorized', upstreamStatus: 400, upstreamCode: 'API_KEY_INVALID' }],
+    ['a forbidden key', async () => googleError(403, 'PERMISSION_DENIED'), { reason: 'unauthorized', upstreamStatus: 403, upstreamCode: 'PERMISSION_DENIED' }],
+    ['an unknown model', async () => googleError(404, 'NOT_FOUND'), { reason: 'model_not_found', upstreamStatus: 404, upstreamCode: 'NOT_FOUND' }],
+    ['a rate limit', async () => googleError(429, 'RESOURCE_EXHAUSTED'), { reason: 'rate_limited', upstreamStatus: 429, upstreamCode: 'RESOURCE_EXHAUSTED' }],
+    ['a server error page', async () => new Response('<html>oops</html>', { status: 500 }), { reason: 'http_error', upstreamStatus: 500 }],
+    ['a timeout', async () => { throw new DOMException('timed out', 'TimeoutError') }, { reason: 'timeout' }],
+    ['a network failure', async () => { throw new Error('secret-gemini-key down') }, { reason: 'unreachable' }],
+    ['an answer without a model', async () => new Response('{}'), { reason: 'invalid_response', upstreamStatus: 200 }]
+  ])('%s is 502 GEMINI_ERROR with a safe reason', async (_name, impl, extra) => {
+    vi.stubGlobal('fetch', vi.fn(impl))
+    const error = await getModel(creds).catch((e) => e)
+    expect(error).toMatchObject({ status: 502, code: 'GEMINI_ERROR', message: 'Could not reach Gemini.' })
+    expect(error.extra).toEqual(extra)
+    expect(JSON.stringify({ message: error.message, extra: error.extra })).not.toMatch(/secret-gemini-key|googleapis/)
+  })
+
+  it('an empty model is model_not_found without a request', async () => {
+    const f = vi.fn()
+    vi.stubGlobal('fetch', f)
+    expect((await getModel({ ...creds, model: ' ' }).catch((e) => e)).extra).toEqual({ reason: 'model_not_found' })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it.each(['', 'disabled'])('the repository reports Gemini off (key %j) without a request', async (apiKey) => {
+    const f = vi.fn()
+    vi.stubGlobal('fetch', f)
+    expect(await new GeminiExampleRepository({ ...creds, apiKey }).checkConnection()).toBeNull()
+    expect(f).not.toHaveBeenCalled()
   })
 })

@@ -50,6 +50,7 @@ The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 | GET `/`, `/health` | public | liveness and version |
 | GET `/favicon.svg`, `/favicon.ico` | public | the app icon (SVG) |
 | GET `/health/supabase` | bearer `API_KEY` | checks the Supabase connection: 200 `status: "connected"`, or 503 with `status: "error"`, the `reason` and a `hint` |
+| GET `/health/gemini` | bearer `API_KEY` | checks the Gemini key and model (no generation quota spent): 200 `status: "connected"`, or 503 `GEMINI_ERROR` with `status: "error"`, the `reason` and a `hint`; 503 `NOT_CONFIGURED` when Gemini is off |
 | POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` | Telegram updates |
 | POST `/telegram/webhook/set` | bearer `API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
 | GET `/telegram/webhook/info` | bearer `API_KEY` | webhook state and last error |

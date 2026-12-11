@@ -51,8 +51,9 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
     await next()
   })
 
-  // Only this health check reads Supabase, so only it needs the key; / and /health stay public.
+  // Only the health checks that reach Supabase or Gemini need the key; / and /health stay public.
   app.use('/health/supabase', authMiddleware)
+  app.use('/health/gemini', authMiddleware)
   app.route('/', healthRoute)
   // The favicon is public too: a fixed SVG, no store, no secret.
   app.route('/', iconRoute)

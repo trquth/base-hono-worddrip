@@ -43,3 +43,6 @@ export const geminiErrorResponse = errorResponse('Gemini could not write the exa
 export const supabaseUnavailableResponse = errorResponse(
   'Supabase could not be read (`SUPABASE_ERROR`), with `status: "error"`, `step`, `reason`, `hint`, and `upstreamStatus` / `upstreamCode` when Supabase answered.'
 )
+export const geminiUnavailableResponse = errorResponse(
+  'Gemini could not be reached (`GEMINI_ERROR`, with `status: "error"`, `reason`, `hint`, and `upstreamStatus` / `upstreamCode` when Google answered), or it is turned off (`NOT_CONFIGURED`).'
+)

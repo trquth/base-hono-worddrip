@@ -16,7 +16,7 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `SUPABASE_API_KEY` | `bindings.secret()` | the project's anon key (the RPC functions and the public image bucket are readable with it) |
 | `GEMINI_API_KEY` | `bindings.secret()` | free key from Google AI Studio (https://aistudio.google.com/apikey) for the AI example on each word card; `disabled` turns it off (a required binding, so set it either way) |
 | `GEMINI_MODEL` | `bindings.text('gemini-3.5-flash-lite')` | the Gemini model; not a secret. Change the default in `cloudflare.config.ts`, or override it locally in `.env` |
-| `API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set`, `/info`, `/words/next`, `/words/send`, `/words/example`, `/lessons`, `/lessons/{lessonId}/words` and `/health/supabase`; 32+ random characters (`pnpm generate:key`) |
+| `API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set`, `/info`, `/words/next`, `/words/send`, `/words/example`, `/lessons`, `/lessons/{lessonId}/words`, `/health/supabase` and `/health/gemini`; 32+ random characters (`pnpm generate:key`) |
 | `SWAGGER_ENABLED` | `bindings.secret()` | `true` turns on `/docs` and `/docs-json`; anything else keeps them 404 |
 | `SWAGGER_USER`, `SWAGGER_PASSWORD` | `bindings.secret()` | Basic auth for the docs on any non-local host. Required bindings, so set them (any value) even while the docs are off |
 
@@ -36,7 +36,12 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
    curl https://<worker-url>/health/supabase -H "Authorization: Bearer $API_KEY"
    ```
    200 `status: "connected"` with a sample lesson and word means it works. 503 `SUPABASE_ERROR` with `status: "error"` says why in `reason` and what to check in `hint`: `unauthorized` (wrong `SUPABASE_API_KEY`), `not_found` (wrong `SUPABASE_URL`, or a missing database function: `upstreamCode` `PGRST202`), `not_configured`, `timeout`, `unreachable`, `invalid_response` or `http_error`.
-5. Send `/all_lessons` to the bot.
+5. Check that the Worker can reach Gemini (skip it when `GEMINI_API_KEY` is `disabled`):
+   ```bash
+   curl https://<worker-url>/health/gemini -H "Authorization: Bearer $API_KEY"
+   ```
+   200 `status: "connected"` with the model means the key and `GEMINI_MODEL` work (nothing is generated, so it spends no generation quota). 503 `GEMINI_ERROR` says why in `reason` and `hint`: `unauthorized` (wrong `GEMINI_API_KEY`: `upstreamCode` `API_KEY_INVALID`), `model_not_found` (wrong `GEMINI_MODEL`), `rate_limited`, `timeout`, `unreachable`, `invalid_response` or `http_error`; 503 `NOT_CONFIGURED` means the key is empty or `disabled`.
+6. Send `/all_lessons` to the bot.
 
 ## Deploy with GitHub Actions
 

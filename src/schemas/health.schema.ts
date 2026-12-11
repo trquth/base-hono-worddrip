@@ -16,3 +16,12 @@ export const vocabularyCheckSchema = z
     durationMs: z.number().openapi({ example: 312 })
   })
   .openapi('VocabularyCheck')
+
+export const geminiCheckSchema = z
+  .object({
+    status: z.literal('connected'),
+    model: z.string().openapi({ description: 'GEMINI_MODEL, which Gemini found.', example: 'gemini-3.5-flash-lite' }),
+    displayName: z.string().nullable().openapi({ description: "The model's name as Gemini shows it." }),
+    durationMs: z.number().openapi({ example: 180 })
+  })
+  .openapi('GeminiCheck')

@@ -1,4 +1,4 @@
-import type { ExampleInput, LessonModel, WordExample, WordModel } from '../../models/vocabulary.ts'
+import type { ExampleInput, ExampleWriterInfo, LessonModel, WordExample, WordModel } from '../../models/vocabulary.ts'
 import { ExampleRepository } from '../../repositories/example.repository.ts'
 import { ChatRepository, type ChatMessageOptions } from '../../repositories/chat.repository.ts'
 import { StateRepository } from '../../repositories/state.repository.ts'
@@ -72,13 +72,23 @@ export class InMemoryVocabularyRepository extends VocabularyRepository {
   }
 }
 
-/** In-memory example writer for tests: returns `example` (null by default), or throws `failWith` when set. */
+/**
+ * In-memory example writer for tests: returns `example` (null by default), or throws `failWith` when set. The
+ * connection check answers `connection` (null = turned off), or throws `checkFailWith` when set.
+ */
 export class InMemoryExampleRepository extends ExampleRepository {
   example: WordExample | null = null
   failWith: Error | null = null
   readonly asked: string[] = []
   /** Every input as given, for checking what reached the writer. */
   readonly inputs: ExampleInput[] = []
+  connection: ExampleWriterInfo | null = { model: 'fake-model', displayName: 'Fake model' }
+  checkFailWith: Error | null = null
+
+  async checkConnection(): Promise<ExampleWriterInfo | null> {
+    if (this.checkFailWith) throw this.checkFailWith
+    return this.connection
+  }
 
   async generate(word: ExampleInput): Promise<WordExample | null> {
     this.asked.push(word.enWord)

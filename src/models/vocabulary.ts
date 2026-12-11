@@ -26,6 +26,9 @@ export interface WordModel {
 export type ExampleInput = Pick<WordModel, 'enWord' | 'meaning' | 'enPosition'>
 
 /** An AI-written example sentence for a word, with its Vietnamese translation. */
+/** The example writer's model, as its service reports it (`GET /health/gemini`). */
+export type ExampleWriterInfo = { model: string; displayName: string | null }
+
 export interface WordExample {
   en: string
   vi: string

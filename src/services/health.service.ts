@@ -1,5 +1,7 @@
 import { AppError, ErrorCode, err } from '../common/http/error-code.ts'
+import type { GeminiFailureReason } from '../lib/gemini.ts'
 import type { SupabaseFailureReason } from '../lib/supabase.ts'
+import type { ExampleRepository } from '../repositories/example.repository.ts'
 import type { VocabularyRepository } from '../repositories/vocabulary.repository.ts'
 
 export type VocabularyCheck = {
@@ -71,4 +73,50 @@ export async function checkVocabulary(vocab: VocabularyRepository): Promise<Voca
 
   const pictureFound = (await vocab.getWordImageUrl(word)) !== null
   return done({ empty: false, lessonPages, sample: { ...sample, word: word.enWord, pictureFound } })
+}
+
+export type GeminiCheck = { status: 'connected'; model: string; displayName: string | null; durationMs: number }
+
+/** What to look at for each Gemini failure. Fixed text: it never echoes a configured value. */
+export const GEMINI_HINTS: Record<GeminiFailureReason, string> = {
+  unauthorized: 'Check GEMINI_API_KEY (a key from Google AI Studio).',
+  model_not_found: 'Check GEMINI_MODEL: Gemini has no model by that name for this key.',
+  rate_limited: 'Gemini is rate limiting this key; wait and try again, or check its quota in Google AI Studio.',
+  timeout: 'Gemini did not answer in time; try again.',
+  unreachable: 'Gemini could not be reached; try again later.',
+  invalid_response: 'Gemini answered something unexpected; try again later.',
+  http_error: 'Gemini answered with an error; see upstreamStatus and upstreamCode.'
+}
+
+/**
+ * Checks that Gemini can be reached with the configured key and model, without generating anything. Connected:
+ * `status: "connected"` with the model. Turned off (key empty or `disabled`): 503 `NOT_CONFIGURED`. Failed: 503
+ * `GEMINI_ERROR` "Could not connect to Gemini." with `status: "error"`, the `reason`, a `hint` and Google's status and code.
+ */
+export async function checkGemini(examples: ExampleRepository): Promise<GeminiCheck> {
+  const started = Date.now()
+  const elapsed = () => Date.now() - started
+  let info: Awaited<ReturnType<ExampleRepository['checkConnection']>>
+  try {
+    info = await examples.checkConnection()
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== ErrorCode.GEMINI_ERROR) throw error
+    const reason = (error.extra.reason as GeminiFailureReason | undefined) ?? 'http_error'
+    const { upstreamStatus, upstreamCode } = error.extra
+    throw err(503, ErrorCode.GEMINI_ERROR, 'Could not connect to Gemini.', {
+      status: 'error',
+      reason,
+      hint: GEMINI_HINTS[reason] ?? GEMINI_HINTS.http_error,
+      ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
+      ...(upstreamCode !== undefined ? { upstreamCode } : {}),
+      durationMs: elapsed()
+    })
+  }
+  if (!info) {
+    throw err(503, ErrorCode.NOT_CONFIGURED, 'Gemini is not configured.', {
+      status: 'error',
+      hint: 'Set GEMINI_API_KEY to a key from Google AI Studio; "disabled" turns Gemini off.'
+    })
+  }
+  return { status: 'connected', model: info.model, displayName: info.displayName, durationMs: elapsed() }
 }

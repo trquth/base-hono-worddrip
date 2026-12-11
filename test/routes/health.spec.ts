@@ -118,3 +118,74 @@ describe('GET /health/supabase', () => {
     expect(f).not.toHaveBeenCalled()
   })
 })
+
+describe('GET /health/gemini', () => {
+  const gemini = (bot: Bot, headers: Record<string, string> = auth) => createApp({ bot }).request('/health/gemini', { headers }, ENV)
+
+  it.each([
+    ['no key', {}],
+    ['a wrong key', { authorization: 'Bearer nope' }],
+    ['the webhook secret', { 'x-telegram-bot-api-secret-token': 'hook-secret' }]
+  ])('answers 401 with %s', async (_name, headers) => {
+    const res = await gemini(makeBot(), headers)
+    expect(res.status).toBe(401)
+    expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('reports connected with the model', async () => {
+    const res = await gemini(makeBot())
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { data: { durationMs: number } }
+    expect(body).toMatchObject({ success: true, data: { status: 'connected', model: 'fake-model', displayName: 'Fake model' } })
+    expect(body.data.durationMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('a failure is 503 GEMINI_ERROR with status error, reason, hint and the upstream code', async () => {
+    const bot = makeBot()
+    bot.examples.checkFailWith = err(502, ErrorCode.GEMINI_ERROR, 'Could not reach Gemini.', {
+      reason: 'unauthorized',
+      upstreamStatus: 400,
+      upstreamCode: 'API_KEY_INVALID'
+    })
+    const res = await gemini(bot)
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as { error: { durationMs: number } }
+    expect(body).toMatchObject({
+      success: false,
+      error: {
+        code: 'GEMINI_ERROR',
+        message: 'Could not connect to Gemini.',
+        status: 'error',
+        reason: 'unauthorized',
+        hint: 'Check GEMINI_API_KEY (a key from Google AI Studio).',
+        upstreamStatus: 400,
+        upstreamCode: 'API_KEY_INVALID'
+      }
+    })
+    expect(body.error.durationMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('Gemini turned off is 503 NOT_CONFIGURED', async () => {
+    const bot = makeBot()
+    bot.examples.connection = null
+    const res = await gemini(bot)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ error: { code: 'NOT_CONFIGURED', message: 'Gemini is not configured.', status: 'error' } })
+  })
+
+  it('an unexpected error stays a 500', async () => {
+    const bot = makeBot()
+    bot.examples.checkFailWith = new Error('boom')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await gemini(bot)).status).toBe(500)
+  })
+
+  it('with the real repository, never shows the key or URL', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":{"status":"INVALID_ARGUMENT","message":"key GEMINI-SECRET bad"}}', { status: 400 })))
+    const res = await createApp().request('/health/gemini', { headers: auth }, { ...ENV, GEMINI_API_KEY: 'GEMINI-SECRET', GEMINI_MODEL: 'm' } as unknown as Env)
+    expect(res.status).toBe(503)
+    const text = await res.text()
+    expect(JSON.parse(text)).toMatchObject({ error: { code: 'GEMINI_ERROR', reason: 'http_error', upstreamStatus: 400, upstreamCode: 'INVALID_ARGUMENT' } })
+    expect(text).not.toMatch(/GEMINI-SECRET|googleapis/)
+  })
+})
