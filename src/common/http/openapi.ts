@@ -37,3 +37,5 @@ export const unauthorizedResponse = errorResponse('Missing or invalid credential
 export const validationResponse = errorResponse('Invalid request body (`VALIDATION_ERROR`, with `error.details`).')
 export const telegramErrorResponse = errorResponse('Telegram rejected or could not receive the call (`TELEGRAM_ERROR`).')
 export const notConfiguredResponse = errorResponse('A required server binding is not set (`NOT_CONFIGURED`).')
+export const notFoundResponse = errorResponse('The resource does not exist (`NOT_FOUND`).')
+export const supabaseErrorResponse = errorResponse('The vocabulary store failed (`SUPABASE_ERROR`).')

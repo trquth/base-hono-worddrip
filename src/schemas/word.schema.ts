@@ -1,0 +1,70 @@
+import { z } from '@hono/zod-openapi'
+
+export const lessonWordsParamsSchema = z.object({
+  lessonId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,50}$/, 'Must be 1-50 characters of A-Z a-z 0-9 _ -.')
+    .openapi({ param: { name: 'lessonId', in: 'path' }, example: 'lesson_id_1' })
+})
+
+export const lessonWordsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1).openapi({ param: { name: 'page', in: 'query' }, example: 1 }),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(20)
+    .default(10)
+    .openapi({ param: { name: 'pageSize', in: 'query' }, example: 10, description: 'At most 20.' })
+})
+
+export const lessonSchema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    viTitle: z.string(),
+    sort: z.number(),
+    totalWord: z.number()
+  })
+  .openapi('Lesson')
+
+const wordFields = {
+  enWord: z.string(),
+  meaning: z.string(),
+  phonetic: z.string(),
+  sentenceEn: z.string(),
+  sentenceVi: z.string(),
+  audio: z.string(),
+  picture: z.string(),
+  enPosition: z.string(),
+  category: z.string(),
+  categoryTitle: z.string(),
+  viCategoryTitle: z.string()
+}
+
+export const wordSchema = z.object(wordFields).openapi('Word')
+
+const exampleSchema = z.object({ en: z.string(), vi: z.string() }).openapi('WordExample')
+
+export const nextWordResultSchema = z
+  .discriminatedUnion('status', [
+    z.object({
+      status: z.literal('word'),
+      lesson: lessonSchema,
+      word: wordSchema,
+      pictureUrl: z.string().nullable(),
+      example: exampleSchema.nullable()
+    }),
+    z.object({ status: z.literal('done'), lesson: lessonSchema, total: z.number() }),
+    z.object({ status: z.literal('no-lesson') })
+  ])
+  .openapi('NextWordResult')
+
+export const lessonWordsSchema = z
+  .object({
+    lesson: lessonSchema,
+    currentPage: z.number(),
+    totalPages: z.number(),
+    words: z.array(z.object({ ...wordFields, pictureUrl: z.string().nullable() }))
+  })
+  .openapi('LessonWords')

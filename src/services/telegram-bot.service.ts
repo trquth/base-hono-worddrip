@@ -1,9 +1,7 @@
 import { LESSON_PREFIX, TelegramKeys } from '../constants/telegram-keys.ts'
 import type { TelegramUpdate } from '../schemas/telegram-update.schema.ts'
-import { AppError } from '../common/http/error-code.ts'
 import type { ChatRepository } from '../repositories/chat.repository.ts'
 import type { ExampleRepository } from '../repositories/example.repository.ts'
-import type { WordExample, WordModel } from '../models/vocabulary.ts'
 import type { StateRepository } from '../repositories/state.repository.ts'
 import type { VocabularyRepository } from '../repositories/vocabulary.repository.ts'
 import {
@@ -25,7 +23,7 @@ import {
   wordMeaningKeyboard,
   wordMeaningText
 } from './telegram-template.service.ts'
-import { nextWord, resetLessonProgress } from './word.service.ts'
+import { nextWord, resetLessonProgress, wordCard } from './word.service.ts'
 
 export type BotDeps = {
   chat: ChatRepository
@@ -50,16 +48,6 @@ async function sendSelectedLesson(deps: BotDeps, chatId: string, lessonId: strin
   await deps.chat.sendText(chatId, selectedLessonText(lesson), { keyboard: startLearningKeyboard() })
 }
 
-async function exampleFor(deps: BotDeps, word: WordModel): Promise<WordExample | null> {
-  try {
-    return await deps.examples.generate(word)
-  } catch (error) {
-    // Only the code: the error never carries the key or URL, but nothing else is needed to diagnose it.
-    console.error('word example failed:', error instanceof AppError ? error.code : 'UNKNOWN')
-    return null
-  }
-}
-
 async function sendWord(deps: BotDeps, chatId: string) {
   const result = await nextWord(deps.vocab, deps.state, chatId)
   if (result.kind === 'no-lesson') {
@@ -72,7 +60,7 @@ async function sendWord(deps: BotDeps, chatId: string) {
   }
   const { word } = result
   // The AI example is extra: fetched alongside the picture, and the card goes out without it if it fails.
-  const [photo, example] = await Promise.all([deps.vocab.getWordImageUrl(word), exampleFor(deps, word)])
+  const { pictureUrl: photo, example } = await wordCard(deps.vocab, deps.examples, word)
   const text = wordMeaningText(word, example)
   const options = { keyboard: wordMeaningKeyboard() }
   // A word without a reachable picture is still worth showing.

@@ -11,6 +11,7 @@ import { TelegramChatRepository } from './repositories/telegram-chat.repository.
 import { healthRoute } from './routes/health.route.ts'
 import { telegramAdminRoute } from './routes/telegram-admin.route.ts'
 import { telegramWebhookRoute } from './routes/telegram-webhook.route.ts'
+import { wordsRoute } from './routes/words.route.ts'
 import type { BotDeps } from './services/telegram-bot.service.ts'
 
 export type AppEnv = {
@@ -23,9 +24,12 @@ export type AppDeps = {
   bot?: BotDeps
 }
 
+const DEFAULT_BUZZ_URL = 'https://buzz.tranquthien.workers.dev'
+
 function createBot(env: Env): BotDeps {
+  const buzz = { baseUrl: env.BUZZ_URL?.trim() || DEFAULT_BUZZ_URL, apiKey: env.NOTIFY_API_KEY ?? '' }
   return {
-    chat: new TelegramChatRepository(env.TELEGRAM_BOT_TOKEN),
+    chat: new TelegramChatRepository(env.TELEGRAM_BOT_TOKEN, buzz),
     vocab: new SupabaseVocabularyRepository({ url: env.SUPABASE_URL, apiKey: env.SUPABASE_API_KEY }),
     state: new KvStateRepository(env.STATE),
     examples: new GeminiExampleRepository({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
@@ -53,6 +57,9 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
   app.route('/telegram/webhook', telegramWebhookRoute)
   app.use('/telegram/webhook/*', authMiddleware)
   app.route('/telegram/webhook', telegramAdminRoute)
+  app.use('/words/*', authMiddleware)
+  app.use('/lessons/*', authMiddleware)
+  app.route('/', wordsRoute)
 
   mountDocs(app)
 

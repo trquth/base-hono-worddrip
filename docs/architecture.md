@@ -21,7 +21,7 @@ Every button press is acknowledged with `answerCallbackQuery`. **Only the chat i
 ```
 routes → services → repositories (abstract ports)
    ↘ common/ (http, auth)   ├─ VocabularyRepository → SupabaseVocabularyRepository → lib/supabase.ts (PostgREST RPC + storage)
-                            ├─ ChatRepository       → TelegramChatRepository       → lib/telegram.ts (Bot API)
+                            ├─ ChatRepository       → TelegramChatRepository       → lib/buzz.ts (send), lib/telegram.ts (answer a button)
                             ├─ StateRepository      → KvStateRepository            (Workers KV binding STATE)
                             ├─ ExampleRepository    → GeminiExampleRepository      → lib/gemini.ts (generateContent)
                             └─ In-memory fakes of all four (common/testing/fakes.ts, tests)
@@ -35,13 +35,13 @@ This is the repository-service pattern: routes are thin, **services hold the rul
 |---|---|---|
 | `src/index.ts` | the Worker entrypoint | `export default createApp()`. `cloudflare.config.ts` loads it. |
 | `src/app.ts` | `createApp(deps?)` | Injects `c.var.bot` (`BotDeps`: `chat`, `vocab`, `state`, `examples`), mounts the routes and the two auth middlewares. |
-| `src/routes/` | `x.route.ts` | `OpenAPIHono<AppEnv>` sub-apps built with `createRoute`. Thin: validate, call a service or a `lib/` function, return `ok(...)`. |
+| `src/routes/` | `x.route.ts` (`health`, `telegram-webhook`, `telegram-admin`, `words`) | `OpenAPIHono<AppEnv>` sub-apps built with `createRoute`. Thin: validate, call a service or a `lib/` function, return `ok(...)`. |
 | `src/repositories/` | `x.repository.ts` | One abstract class per port plus its implementation(s). No business rules; they throw `AppError` for failures. |
-| `src/services/` | `x.service.ts` | Rules: `lesson.service.ts` and `word.service.ts` (paging and selection, state per chat), `telegram-template.service.ts` (messages and keyboards), `telegram-bot.service.ts` (`handleUpdate`, the dispatcher). Plain functions that take the abstract repositories as arguments; they never read `c`, `env` or `lib/*`. |
-| `src/lib/` | `telegram.ts`, `supabase.ts`, `gemini.ts` | External clients, built on `httpRequest`, no Hono imports. Failures are fixed-message 502s (`TELEGRAM_ERROR`, `SUPABASE_ERROR`, `GEMINI_ERROR`) that never contain the bot token, URL or key. |
+| `src/services/` | `x.service.ts` | Rules: `lesson.service.ts` and `word.service.ts` (paging and selection, state per chat), `telegram-template.service.ts` (messages and keyboards), `telegram-bot.service.ts` (`handleUpdate`, the dispatcher); `word.service.ts` also builds the words API data (`nextWordCard`, `getLessonWords`, `wordCard`). Plain functions that take the abstract repositories as arguments; they never read `c`, `env` or `lib/*`. |
+| `src/lib/` | `telegram.ts`, `buzz.ts`, `supabase.ts`, `gemini.ts` | External clients, built on `httpRequest`, no Hono imports. Failures are fixed-message 502s (`TELEGRAM_ERROR`, `SUPABASE_ERROR`, `GEMINI_ERROR`) that never contain the bot token, URL or key. |
 | `src/models/` | `vocabulary.ts` | Plain types: `LessonModel`, `WordModel`, paging and keyboard types. |
 | `src/constants/` | `telegram-keys.ts` | Button `callback_data` keys, page sizes. |
-| `src/schemas/` | `x.schema.ts` | Zod request schemas (`telegramUpdateSchema`). |
+| `src/schemas/` | `x.schema.ts` | Zod request and response schemas (`telegramUpdateSchema`, `word.schema.ts`). |
 | `src/common/http/` | envelope, error codes, validation, error handler, `httpRequest`, OpenAPI helpers, docs | Shared by every route; import it, never rebuild a response or error by hand. |
 | `src/common/auth/` | `auth.middleware.ts`, `webhook-secret.middleware.ts`, `safe-equal.ts` | The bearer and webhook-secret checks and the constant-time `safeEqual`. |
 | `src/common/case.ts` | `keysToCamel` | Supabase answers in snake_case; repositories convert it. |
@@ -49,6 +49,14 @@ This is the repository-service pattern: routes are thin, **services hold the rul
 | `test/` | `*.spec.ts` | See [coding-standards.md](coding-standards.md). |
 
 Use the generated `Env` type (`pnpm typecheck` regenerates it from `cloudflare.config.ts`); never hand-write the bindings type.
+
+## Delivery through buzz
+
+Every message and word card is sent through the buzz notifier (base-hono-buzz, `BUZZ_URL`): `lib/buzz.ts` posts `{ botToken, chatId, text, parseMode: "MarkdownV2", photoUrl?, buttons: [[{ text, callbackData }], …] }` to `POST /notify/telegram/messages` with `Authorization: Bearer <NOTIFY_API_KEY>`. With `photoUrl` the text is the caption (at most 1024 characters). Buzz sends it with Worddrip's own bot, so button presses still come to `/telegram/webhook`. `answerCallbackQuery`, `setWebhook` and `getWebhookInfo` stay direct Bot API calls (`lib/telegram.ts`): buzz has none of them.
+
+- `NOTIFY_API_KEY` empty or `disabled`: nothing is sent (503 `NOT_CONFIGURED`, logged by the webhook, which still answers 200).
+- Any buzz failure (unreachable, 401, 422, Telegram rejecting the message) is 502 `TELEGRAM_ERROR` "Could not reach Telegram.", with `upstreamStatus` (buzz's HTTP status) and `upstreamCode` (buzz's error code, only when it looks like one) when buzz answered, and buzz's `retryAfterSeconds` passed on. The bot token, the key and the chat id never appear in an error.
+- Both Workers are on `tranquthien.workers.dev`, and Cloudflare refuses a Worker's fetch to another Worker on the same zone (error 1042), so `cloudflare.config.ts` sets the compatibility flag `global_fetch_strictly_public`. Removing it makes every message fail with `upstreamStatus` 403 or similar and no `upstreamCode`.
 
 ## AI examples
 
@@ -80,12 +88,14 @@ KV is eventually consistent across locations; for a single-user bot that is fine
 |---|---|---|
 | GET `/`, GET `/health` | public | `{ status: "ok", version }` |
 | POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET` | a Telegram `Update`; answers `{ handled }` |
-| POST `/telegram/webhook/set` | bearer `ADMIN_API_KEY` | body `{ url? }` (https); default is this Worker's `/telegram/webhook`; calls `setWebhook` with the secret token and `allowed_updates: [message, callback_query]`; answers `{ url }` |
-| GET `/telegram/webhook/info` | bearer `ADMIN_API_KEY` | `{ url, pendingUpdateCount, lastErrorMessage }` from `getWebhookInfo` |
+| POST `/telegram/webhook/set` | bearer `API_KEY` | body `{ url? }` (https); default is this Worker's `/telegram/webhook`; calls `setWebhook` with the secret token and `allowed_updates: [message, callback_query]`; answers `{ url }` |
+| GET `/telegram/webhook/info` | bearer `API_KEY` | `{ url, pendingUpdateCount, lastErrorMessage }` from `getWebhookInfo` |
+| POST `/words/next` | bearer `API_KEY` | the next word of `TELEGRAM_CHAT_ID`'s selected lesson as data (`nextWordCard`): `{ status: "word", lesson, word, pictureUrl, example }`, `{ status: "done", lesson, total }` or `{ status: "no-lesson" }`. Saves progress exactly like the Next Word button; sends nothing to Telegram; `example` is null when Gemini is off or fails |
+| GET `/lessons/{lessonId}/words` | bearer `API_KEY` | query `page` (default 1), `pageSize` (1-20, default 10); `{ lesson, currentPage, totalPages, words: [{ ...word, pictureUrl }] }` (`getLessonWords`). Read-only (no progress, no Gemini). Unknown lesson 404 `NOT_FOUND` "Lesson not found."; bad id or query 422 |
 | GET `/docs`, `/docs-json` | off unless `SWAGGER_ENABLED=true`, then Basic auth (none on localhost) | Swagger UI and the OpenAPI 3.1 document |
 
 ## Auth
 
-- The webhook is protected by Telegram's secret-token header; the admin routes by the bearer key. They are separate secrets and neither opens the other's routes. Both compare in constant time (`safeEqual`, SHA-256 of both sides), give one identical 401 for every failure, run before body validation, and fail closed when the secret is unset or empty.
+- The webhook is protected by Telegram's secret-token header; the admin routes (`/telegram/webhook/set`, `/info`, `/words/*`, `/lessons/*`) by the bearer key. They are separate secrets and neither opens the other's routes. Both compare in constant time (`safeEqual`, SHA-256 of both sides), give one identical 401 for every failure, run before body validation, and fail closed when the secret is unset or empty.
 - Protected paths are listed explicitly in `src/app.ts` so unknown paths still answer 404.
-- `TELEGRAM_BOT_TOKEN`, `SUPABASE_API_KEY`, `GEMINI_API_KEY` and the secrets above are server-side bindings; no value appears in a response, log or error.
+- `TELEGRAM_BOT_TOKEN`, `NOTIFY_API_KEY`, `SUPABASE_API_KEY`, `GEMINI_API_KEY` and the secrets above are server-side bindings; no value appears in a response, log or error.

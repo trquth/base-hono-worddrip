@@ -1,5 +1,7 @@
+import { AppError } from '../common/http/error-code.ts'
 import { WORD_PAGE_SIZE } from '../constants/telegram-keys.ts'
-import type { LessonModel, WordModel, WordProgressState } from '../models/vocabulary.ts'
+import type { LessonModel, WordExample, WordModel, WordProgressState } from '../models/vocabulary.ts'
+import type { ExampleRepository } from '../repositories/example.repository.ts'
 import type { StateRepository } from '../repositories/state.repository.ts'
 import type { VocabularyRepository } from '../repositories/vocabulary.repository.ts'
 import { getSelectedLesson } from './lesson.service.ts'
@@ -59,4 +61,82 @@ export async function resetLessonProgress(state: StateRepository, chatId: string
   if (!lesson?.id) return false
   await state.set<WordProgressState>(progressKey(chatId, lesson.id), EMPTY)
   return true
+}
+
+/** What a word card shows besides the word itself. */
+export type WordCard = { pictureUrl: string | null; example: WordExample | null }
+
+async function exampleFor(examples: ExampleRepository, word: WordModel): Promise<WordExample | null> {
+  try {
+    return await examples.generate(word)
+  } catch (error) {
+    // Only the code: the error never carries the key or URL, but nothing else is needed to diagnose it.
+    console.error('word example failed:', error instanceof AppError ? error.code : 'UNKNOWN')
+    return null
+  }
+}
+
+/**
+ * The picture and the AI example of a word, fetched in parallel. Neither is required: a missing picture or a failed
+ * example is `null`.
+ */
+export async function wordCard(vocab: VocabularyRepository, examples: ExampleRepository, word: WordModel): Promise<WordCard> {
+  const [pictureUrl, example] = await Promise.all([vocab.getWordImageUrl(word), exampleFor(examples, word)])
+  return { pictureUrl, example }
+}
+
+export type LessonWord = Omit<WordModel, 'totalPages'> & { pictureUrl: string | null }
+
+export type LessonWordsPage = {
+  lesson: LessonModel
+  currentPage: number
+  totalPages: number
+  words: LessonWord[]
+}
+
+/**
+ * One page of a lesson's words with their picture URLs, or `null` when the lesson does not exist. Read-only: it never
+ * touches a chat's progress. A page past the end has no words.
+ */
+export async function getLessonWords(
+  vocab: VocabularyRepository,
+  lessonId: string,
+  page: number,
+  pageSize: number
+): Promise<LessonWordsPage | null> {
+  const lesson = await vocab.getLessonById(lessonId)
+  if (!lesson) return null
+  const rows = await vocab.getWordsPaging(lesson.id, page, pageSize)
+  const words = await Promise.all(
+    rows.map(async (row) => {
+      const { totalPages: _totalPages, ...word } = row
+      return { ...word, pictureUrl: await vocab.getWordImageUrl(row) }
+    })
+  )
+  const totalPages = rows[0]?.totalPages || Math.ceil((lesson.totalWord || 0) / pageSize)
+  return { lesson, currentPage: page, totalPages, words }
+}
+
+export type NextWordCard =
+  | { status: 'word'; lesson: LessonModel; word: Omit<WordModel, 'totalPages'>; pictureUrl: string | null; example: WordExample | null }
+  | { status: 'done'; lesson: LessonModel; total: number }
+  | { status: 'no-lesson' }
+
+/**
+ * The next word of the chat's selected lesson with its picture and AI example: what the Next Word button sends, as
+ * data. It saves the chat's progress exactly as the button does.
+ */
+export async function nextWordCard(
+  vocab: VocabularyRepository,
+  state: StateRepository,
+  examples: ExampleRepository,
+  chatId: string
+): Promise<NextWordCard> {
+  const result = await nextWord(vocab, state, chatId)
+  if (result.kind === 'no-lesson') return { status: 'no-lesson' }
+  if (result.kind === 'done') return { status: 'done', lesson: result.lesson, total: result.total }
+  const lesson = await getSelectedLesson(state, chatId)
+  if (!lesson) return { status: 'no-lesson' }
+  const { totalPages: _totalPages, ...word } = result.word
+  return { status: 'word', lesson, word, ...(await wordCard(vocab, examples, result.word)) }
 }

@@ -10,11 +10,13 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `TELEGRAM_BOT_TOKEN` | `bindings.secret()` | from @BotFather |
 | `TELEGRAM_CHAT_ID` | `bindings.secret()` | the only chat served (your user id from @userinfobot, or a group id) |
 | `TELEGRAM_WEBHOOK_SECRET` | `bindings.secret()` | 1-256 chars of `A-Za-z0-9_-`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token`. `pnpm generate:key` makes a suitable one |
+| `NOTIFY_API_KEY` | `bindings.secret()` | base-hono-buzz's `NOTIFY_API_KEY`: every message is sent through buzz's `POST /notify/telegram/messages`, so without it nothing is sent (503 `NOT_CONFIGURED`, logged). Buzz must be deployed with that route |
+| `BUZZ_URL` | `bindings.text('https://buzz.tranquthien.workers.dev')` | the buzz notifier; not a secret. Change it in `cloudflare.config.ts` (`.env` sets only the local value). Calling another Worker on the same `workers.dev` zone needs the compatibility flag `global_fetch_strictly_public`, which `cloudflare.config.ts` sets |
 | `SUPABASE_URL` | `bindings.secret()` | project URL, `https://<ref>.supabase.co` |
 | `SUPABASE_API_KEY` | `bindings.secret()` | the project's anon key (the RPC functions and the public image bucket are readable with it) |
 | `GEMINI_API_KEY` | `bindings.secret()` | free key from Google AI Studio (https://aistudio.google.com/apikey) for the AI example on each word card; `disabled` turns it off (a required binding, so set it either way) |
 | `GEMINI_MODEL` | `bindings.text('gemini-3.5-flash-lite')` | the Gemini model; not a secret. Change the default in `cloudflare.config.ts`, or override it locally in `.env` |
-| `ADMIN_API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set` and `/info`; 32+ random characters (`pnpm generate:key`) |
+| `API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set`, `/info`, `/words/next` and `/lessons/{lessonId}/words`; 32+ random characters (`pnpm generate:key`) |
 | `SWAGGER_ENABLED` | `bindings.secret()` | `true` turns on `/docs` and `/docs-json`; anything else keeps them 404 |
 | `SWAGGER_USER`, `SWAGGER_PASSWORD` | `bindings.secret()` | Basic auth for the docs on any non-local host. Required bindings, so set them (any value) even while the docs are off |
 
@@ -26,8 +28,8 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 2. `pnpm typecheck && pnpm test && pnpm build`, then `pnpm run deploy`.
 3. Point Telegram at the Worker (once per URL):
    ```bash
-   curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $ADMIN_API_KEY"
-   curl https://<worker-url>/telegram/webhook/info -H "Authorization: Bearer $ADMIN_API_KEY"   # pendingUpdateCount, lastErrorMessage
+   curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $API_KEY"
+   curl https://<worker-url>/telegram/webhook/info -H "Authorization: Bearer $API_KEY"   # pendingUpdateCount, lastErrorMessage
    ```
 4. Send `/all_lessons` to the bot.
 

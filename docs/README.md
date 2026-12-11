@@ -11,5 +11,5 @@
 Setup and commands are in the root [README.md](../README.md); stack rules for Hono and the `cf` CLI are in [AGENTS.md](../AGENTS.md).
 
 - Package manager: pnpm. Type check: `pnpm typecheck`. Build: `pnpm build`.
-- Tests: `pnpm test` (Vitest, `test/**/*.spec.ts`, type-checked by `pnpm typecheck`); call the app with `app.request(...)`, inject the in-memory fakes with `createApp({ bot })` and mock `fetch`. A test never calls the real Telegram, Supabase or Gemini.
+- Tests: `pnpm test` (Vitest, `test/**/*.spec.ts`, type-checked by `pnpm typecheck`); call the app with `app.request(...)`, inject the in-memory fakes with `createApp({ bot })` and mock `fetch`. A test never calls the real Telegram, buzz, Supabase or Gemini.
 - Done means `pnpm typecheck && pnpm build && pnpm test` pass.

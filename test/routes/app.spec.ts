@@ -6,7 +6,7 @@ const ENV = {
   TELEGRAM_BOT_TOKEN: '123:tok',
   TELEGRAM_CHAT_ID: '42',
   TELEGRAM_WEBHOOK_SECRET: 'hook-secret',
-  ADMIN_API_KEY: 'admin-key-admin-key-admin-key-1234',
+  API_KEY: 'admin-key-admin-key-admin-key-1234',
   SWAGGER_ENABLED: 'false'
 } as unknown as Env
 
@@ -60,7 +60,7 @@ describe('POST /telegram/webhook', () => {
   it('rejects a missing or wrong secret with the same 401, before reading the body', async () => {
     const bot = makeBot(3)
     const app = createApp({ bot })
-    for (const headers of [{}, { 'x-telegram-bot-api-secret-token': 'wrong' }, { authorization: `Bearer ${ENV.ADMIN_API_KEY}` }] as Record<string, string>[]) {
+    for (const headers of [{}, { 'x-telegram-bot-api-secret-token': 'wrong' }, { authorization: `Bearer ${ENV.API_KEY}` }] as Record<string, string>[]) {
       const res = await post(app, '/telegram/webhook', headers, { junk: true })
       expect(res.status).toBe(401)
       expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
@@ -95,14 +95,14 @@ describe('POST /telegram/webhook', () => {
 })
 
 describe('admin webhook routes', () => {
-  const admin = { authorization: `Bearer ${ENV.ADMIN_API_KEY}` }
+  const admin = { authorization: `Bearer ${ENV.API_KEY}` }
 
   it('need the bearer key (the webhook secret does not open them)', async () => {
     const app = createApp({ bot: makeBot() })
     expect((await post(app, '/telegram/webhook/set', {}, {})).status).toBe(401)
     expect((await post(app, '/telegram/webhook/set', { 'x-telegram-bot-api-secret-token': 'hook-secret' }, {})).status).toBe(401)
     expect((await app.request('/telegram/webhook/info', {}, ENV)).status).toBe(401)
-    expect((await post(app, '/telegram/webhook/set', {}, {}, { ADMIN_API_KEY: '' } as unknown as Env)).status).toBe(401)
+    expect((await post(app, '/telegram/webhook/set', {}, {}, { API_KEY: '' } as unknown as Env)).status).toBe(401)
   })
 
   it('set registers this Worker URL with the secret token', async () => {

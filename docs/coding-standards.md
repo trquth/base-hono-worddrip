@@ -42,10 +42,11 @@
 
 ## Outbound HTTP
 
-- Call Telegram, Supabase RPC and Gemini only through `httpRequest` (`src/common/http/http-client.ts`): timeout, JSON in and out, and an `HttpClientError` that carries no URL. A client in `src/lib/` maps failures to an `AppError`; it never lets a raw fetch error escape. The one other `fetch` is the picture `HEAD` check (`urlExists`), which swallows every error and returns `false`.
+- Call Telegram, buzz, Supabase RPC and Gemini only through `httpRequest` (`src/common/http/http-client.ts`): timeout, JSON in and out, and an `HttpClientError` that carries no URL. A client in `src/lib/` maps failures to an `AppError`; it never lets a raw fetch error escape. The one other `fetch` is the picture `HEAD` check (`urlExists`), which swallows every error and returns `false`.
 
 ## Telegram messages
 
+- Messages are sent through buzz (`lib/buzz.ts`, `sendTelegramMessage`); the Bot API calls left (answer a button, the webhook) are one function per method in `lib/telegram.ts`. The bot token is in the Bot API URL and in buzz's request body, so it never appears in an error, log or response.
 - Bot text is MarkdownV2. Every dynamic value (titles, words, sentences, phonetics) goes through `escapeMarkdownV2`; literal punctuation in a template is written escaped (`\\-`, `\\.`, `\\!`, `\\(`). Button labels are plain text and need no escaping.
 - Button `callback_data` is at most 64 bytes: a lesson button is `lesson_<id>`, so lesson ids must stay short.
 - Adding a button: a key in `src/constants/telegram-keys.ts`, the button in `telegram-template.service.ts`, a case in `handleCallback` (`telegram-bot.service.ts`), a test in `test/services/bot.spec.ts`, and a row in the behaviour table in [architecture.md](architecture.md).

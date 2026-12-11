@@ -1,16 +1,10 @@
 import { ErrorCode, err } from '../common/http/error-code.ts'
 import { httpRequest } from '../common/http/http-client.ts'
-import type { InlineKeyboardButton } from '../models/vocabulary.ts'
 
 const REQUEST_TIMEOUT_MS = 10_000
 const ERROR_MESSAGE = 'Could not reach Telegram.'
 
 type TelegramResponse<T> = { ok?: boolean; result?: T; error_code?: number; parameters?: { retry_after?: number } }
-
-export type SendOptions = {
-  parseMode?: 'MarkdownV2' | 'HTML'
-  keyboard?: InlineKeyboardButton[][]
-}
 
 export type WebhookInfo = {
   url: string
@@ -38,21 +32,6 @@ async function call<T>(botToken: string, method: string, json?: Record<string, u
   if (body?.ok === true) return body.result as T
   const retryAfter = body?.error_code === 429 ? body.parameters?.retry_after : undefined
   throw err(502, ErrorCode.TELEGRAM_ERROR, ERROR_MESSAGE, typeof retryAfter === 'number' ? { retryAfterSeconds: retryAfter } : undefined)
-}
-
-const markup = (o: SendOptions) => ({
-  ...(o.parseMode ? { parse_mode: o.parseMode } : {}),
-  ...(o.keyboard ? { reply_markup: { inline_keyboard: o.keyboard } } : {})
-})
-
-// https://core.telegram.org/bots/api#sendmessage
-export function sendMessage(botToken: string, chatId: string, text: string, options: SendOptions = {}): Promise<unknown> {
-  return call(botToken, 'sendMessage', { chat_id: chatId, text, ...markup(options) })
-}
-
-// https://core.telegram.org/bots/api#sendphoto
-export function sendPhoto(botToken: string, chatId: string, photoUrl: string, caption: string, options: SendOptions = {}): Promise<unknown> {
-  return call(botToken, 'sendPhoto', { chat_id: chatId, photo: photoUrl, caption, ...markup(options) })
 }
 
 // https://core.telegram.org/bots/api#answercallbackquery (stops the button's loading spinner)

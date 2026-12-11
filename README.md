@@ -23,7 +23,7 @@ Deploy and connect Telegram: see [docs/deployment.md](docs/deployment.md#first-d
 
 ```bash
 pnpm run deploy
-curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $ADMIN_API_KEY"
+curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $API_KEY"
 ```
 
 ## 🔑 Environment
@@ -33,10 +33,12 @@ curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer
 | `TELEGRAM_BOT_TOKEN` | bot token from @BotFather |
 | `TELEGRAM_CHAT_ID` | the one chat the bot answers |
 | `TELEGRAM_WEBHOOK_SECRET` | secret Telegram sends with every webhook call |
+| `NOTIFY_API_KEY` | base-hono-buzz's key: every message is sent through buzz's `POST /notify/telegram/messages` |
+| `BUZZ_URL` | text binding, default `https://buzz.tranquthien.workers.dev`; override it in `.env` |
 | `SUPABASE_URL`, `SUPABASE_API_KEY` | vocabulary store (URL and anon key) |
 | `GEMINI_API_KEY` | free Google AI Studio key for the AI example on each word card; `disabled` turns it off |
 | `GEMINI_MODEL` | text binding, default `gemini-3.5-flash-lite`; override it in `.env` |
-| `ADMIN_API_KEY` | bearer key for the admin endpoints (`pnpm generate:key`) |
+| `API_KEY` | bearer key for the admin and words endpoints (`pnpm generate:key`) |
 | `SWAGGER_ENABLED`, `SWAGGER_USER`, `SWAGGER_PASSWORD` | optional API docs behind Basic auth |
 
 The KV namespace `STATE` is declared in `cloudflare.config.ts`.
@@ -47,8 +49,10 @@ The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 |---|---|---|
 | GET `/`, `/health` | public | liveness and version |
 | POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` | Telegram updates |
-| POST `/telegram/webhook/set` | bearer `ADMIN_API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
-| GET `/telegram/webhook/info` | bearer `ADMIN_API_KEY` | webhook state and last error |
+| POST `/telegram/webhook/set` | bearer `API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
+| GET `/telegram/webhook/info` | bearer `API_KEY` | webhook state and last error |
+| POST `/words/next` | bearer `API_KEY` | next word of the chat's selected lesson (picture URL, AI example); saves progress like Next Word |
+| GET `/lessons/{lessonId}/words` | bearer `API_KEY` | one page of a lesson's words (`?page=1&pageSize=10`, max 20), read-only |
 | GET `/docs`, `/docs-json` | Basic auth, if enabled | OpenAPI / Swagger UI |
 
 Responses use the envelope `{ success, data, message, timestamp }` or `{ success: false, error: { code, message }, timestamp }`; details in [docs/architecture.md](docs/architecture.md).

@@ -22,10 +22,11 @@ const fixture = (env?: string) => {
 }
 
 const ENV_KEYS = [
-  'ADMIN_API_KEY',
+  'API_KEY',
   'TELEGRAM_BOT_TOKEN',
   'TELEGRAM_CHAT_ID',
   'TELEGRAM_WEBHOOK_SECRET',
+  'NOTIFY_API_KEY',
   'SUPABASE_URL',
   'SUPABASE_API_KEY',
   'GEMINI_API_KEY',
@@ -68,13 +69,14 @@ describe('manage.sh: actions', () => {
 
   it('env says which variables are set or missing and never prints a value', async () => {
     const secret = 'super-secret-value-1234567890'
-    const r = await manage(fixture(`ADMIN_API_KEY=${secret}\nTELEGRAM_BOT_TOKEN=\nSUPABASE_URL=https://x.supabase.co/${secret}\n`), ['env'])
+    const r = await manage(fixture(`API_KEY=${secret}\nTELEGRAM_BOT_TOKEN=\nSUPABASE_URL=https://x.supabase.co/${secret}\n`), ['env'])
     expect(r.code).toBe(0)
-    expect(r.out).toMatch(/✅ ADMIN_API_KEY\s+set/)
+    expect(r.out).toMatch(/✅ API_KEY\s+set/)
     expect(r.out).toMatch(/✅ SUPABASE_URL\s+set/)
     expect(r.out).toMatch(/🔸 TELEGRAM_BOT_TOKEN\s+missing/)
     expect(r.out).toMatch(/🔸 SUPABASE_API_KEY\s+missing/)
-    expect(r.out).toContain('(8 not set)')
+    expect(r.out).toMatch(/🔸 NOTIFY_API_KEY\s+missing/)
+    expect(r.out).toContain('(9 not set)')
     expect(r.out).not.toContain(secret)
     expect(r.out).not.toContain('hooks.slack.com')
   })
@@ -82,18 +84,18 @@ describe('manage.sh: actions', () => {
   it('env tells you when there is no .env file', async () => {
     const r = await manage(fixture(), ['env'])
     expect(r.out).toContain('No .env file')
-    expect(r.out).toContain('(10 not set)')
+    expect(r.out).toContain('(11 not set)')
   })
 
   it('env reads a variable from the shell too', async () => {
     const dir = fixture()
     const r = await new Promise<string>((done) => {
-      const child = spawn('bash', ['scripts/manage.sh', 'env'], { cwd: dir, env: { ...process.env, ADMIN_API_KEY: 'from-shell-value' } })
+      const child = spawn('bash', ['scripts/manage.sh', 'env'], { cwd: dir, env: { ...process.env, API_KEY: 'from-shell-value' } })
       let out = ''
       child.stdout.on('data', (d) => (out += d))
       child.on('close', () => done(out))
     })
-    expect(r).toMatch(/✅ ADMIN_API_KEY\s+set/)
+    expect(r).toMatch(/✅ API_KEY\s+set/)
     expect(r).not.toContain('from-shell-value')
   })
 })
@@ -112,10 +114,10 @@ describe('manage.sh: menu', () => {
   })
 
   it('runs an action by number (4 = env), then returns to the menu', async () => {
-    const r = await manage(fixture('ADMIN_API_KEY=abc\n'), [], '4\n\nq\n')
+    const r = await manage(fixture('API_KEY=abc\n'), [], '4\n\nq\n')
     expect(r.code).toBe(0)
     expect(r.out).toContain('Environment status')
-    expect(r.out).toMatch(/✅ ADMIN_API_KEY\s+set/)
+    expect(r.out).toMatch(/✅ API_KEY\s+set/)
     expect(r.out.match(/project menu/g)).toHaveLength(2)
   })
 

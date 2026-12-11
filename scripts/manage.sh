@@ -121,7 +121,7 @@ a_typecheck() { task "🔎 Type check" 1; tstep "Type check (cf workers types + 
 a_build()     { task "🏗  Build" 1; tstep "Build (cf build)" pnpm build; }
 a_test()      { task "🧪 Tests" 1; tstep "Tests (vitest)" pnpm test; }
 a_install()   { task "📦 Install dependencies" 1; tstep "pnpm install --frozen-lockfile (lockfile must not change)" pnpm install --frozen-lockfile; }
-a_key()       { header "New ADMIN_API_KEY (printed only; nothing is written)"; pnpm -s generate:key; say "Paste it into .env, the Worker secret and the GitHub secret."; }
+a_key()       { header "New API_KEY (printed only; nothing is written)"; pnpm -s generate:key; say "Paste it into .env, the Worker secret and the GitHub secret."; }
 a_check() {
   task "✅ Type check + test + build (what CI and releases run)" 3
   local rc=0
@@ -133,15 +133,16 @@ a_env() {
   task "🔐 Environment status (values are never shown)" 1
   ui_step "Read .env and the shell"
   local key value req missing=0
-  for key in ADMIN_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_WEBHOOK_SECRET SUPABASE_URL SUPABASE_API_KEY GEMINI_API_KEY \
+  for key in API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_WEBHOOK_SECRET NOTIFY_API_KEY SUPABASE_URL SUPABASE_API_KEY GEMINI_API_KEY \
     SWAGGER_ENABLED SWAGGER_USER SWAGGER_PASSWORD; do
     value=${!key:-}
     if [ -z "$value" ] && [ -f .env ]; then
       value=$(grep -E "^${key}=" .env | tail -1 | cut -d= -f2- || true)
     fi
     case "$key" in
-      ADMIN_API_KEY) req="${RED}required${R}" ;;
+      API_KEY) req="${RED}required${R}" ;;
       TELEGRAM_*) req="${DIM}Telegram${R}" ;;
+      NOTIFY_API_KEY) req="${DIM}sending through buzz${R}" ;;
       SUPABASE_*) req="${DIM}Supabase${R}" ;;
       GEMINI_*) req="${DIM}AI examples (or disabled)${R}" ;;
       *) req="${DIM}Swagger docs${R}" ;;
@@ -183,7 +184,7 @@ dev|a_dev|🚀 Start dev server|💻 Develop
 docs|a_docs|📖 Open Swagger UI|💻 Develop
 health|a_health|🩺 Health check (local or deployed URL)|💻 Develop
 env|a_env|🔐 Show environment status|💻 Develop
-key|a_key|🔑 Generate an ADMIN_API_KEY|💻 Develop
+key|a_key|🔑 Generate an API_KEY|💻 Develop
 check|a_check|✅ Type check + test + build|🧰 Quality
 typecheck|a_typecheck|🔎 Type check|🧰 Quality
 test|a_test|🧪 Tests|🧰 Quality

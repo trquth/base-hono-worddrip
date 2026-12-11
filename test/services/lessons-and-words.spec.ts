@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getFirstLessonsPage, getNextLessonsPage, getPreviousLessonsPage, selectLesson } from '../../src/services/lesson.service.ts'
-import { nextWord, resetLessonProgress } from '../../src/services/word.service.ts'
+import { getLessonWords, nextWord, resetLessonProgress } from '../../src/services/word.service.ts'
 import { makeBot, word } from '../helpers.ts'
 
 describe('lesson paging', () => {
@@ -109,5 +109,22 @@ describe('selectLesson and nextWord', () => {
     const { vocab, state } = makeBot(3, words)
     await selectLesson(vocab, state, 'c', 'lesson_id_3')
     expect(await next(vocab, state)).toBe('done:0')
+  })
+})
+
+describe('getLessonWords', () => {
+  it('pages a lesson with picture URLs, without touching state', async () => {
+    const { vocab, state } = makeBot(1, { lesson_id_1: [word('alpha'), word('beta'), word('gamma')] })
+    vocab.missingPictures.add('gamma')
+    const second = await getLessonWords(vocab, 'lesson_id_1', 2, 2)
+    expect(second).toMatchObject({ currentPage: 2, totalPages: 2, words: [{ enWord: 'gamma', pictureUrl: null }] })
+    expect(second?.words[0]).not.toHaveProperty('totalPages')
+    expect(state.values.size).toBe(0)
+  })
+
+  it('works out totalPages from the lesson past the last page, and is null for an unknown lesson', async () => {
+    const { vocab } = makeBot(1, { lesson_id_1: [word('alpha')] })
+    expect(await getLessonWords(vocab, 'lesson_id_1', 9, 2)).toMatchObject({ currentPage: 9, totalPages: 2, words: [] })
+    expect(await getLessonWords(vocab, 'missing', 1, 10)).toBeNull()
   })
 })
