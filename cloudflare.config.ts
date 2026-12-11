@@ -18,6 +18,9 @@ export default defineConfig({
       // Vocabulary store: project URL (https://<ref>.supabase.co) and its anon key.
       SUPABASE_URL: bindings.secret(),
       SUPABASE_API_KEY: bindings.secret(),
+      // Gemini (Google AI Studio, free tier) writes an example sentence on each word card; "disabled" turns it off.
+      GEMINI_API_KEY: bindings.secret(),
+      GEMINI_MODEL: bindings.text('gemini-3.5-flash-lite'),
       // Bearer key for the admin endpoints (/telegram/webhook/set, /telegram/webhook/info).
       ADMIN_API_KEY: bindings.secret(),
       // API docs (/docs, /docs-json): off unless SWAGGER_ENABLED is "true"; then behind Basic auth.

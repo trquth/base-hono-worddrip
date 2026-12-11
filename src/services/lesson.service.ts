@@ -63,6 +63,10 @@ export async function selectLesson(
   return lesson
 }
 
+export async function getSelectedLesson(state: StateRepository, chatId: string): Promise<LessonModel | null> {
+  return state.get<LessonModel>(selectedKey(chatId))
+}
+
 export async function getSelectedLessonId(state: StateRepository, chatId: string): Promise<string> {
-  return (await state.get<LessonModel>(selectedKey(chatId)))?.id ?? ''
+  return (await getSelectedLesson(state, chatId))?.id ?? ''
 }

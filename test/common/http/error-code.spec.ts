@@ -14,4 +14,8 @@ describe('err', () => {
   it('defaults extra to an empty object', () => {
     expect(err(502, ErrorCode.TELEGRAM_ERROR, 'x').extra).toEqual({})
   })
+
+  it('has a GEMINI_ERROR code for the word example generator', () => {
+    expect(ErrorCode.GEMINI_ERROR).toBe('GEMINI_ERROR')
+  })
 })

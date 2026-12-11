@@ -4,7 +4,7 @@ A Telegram bot for learning the "1000 basic words" vocabulary, running on **Clou
 
 ## ✨ Features
 
-- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted) and **Next Word**.
+- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted, plus a fresh example and its Vietnamese translation written by Gemini) and **Next Word**. Shown words are remembered per lesson, so no word repeats; a finished lesson offers **Review again**.
 - Lessons and words come from Supabase; each chat's position is kept in Workers KV.
 - Only the chat in `TELEGRAM_CHAT_ID` is served; the webhook only accepts Telegram's secret-token header.
 - Admin endpoints to set and check the Telegram webhook (replacing `?method=setWebhook` / `checkWebhook` of the GAS web app).
@@ -34,6 +34,8 @@ curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer
 | `TELEGRAM_CHAT_ID` | the one chat the bot answers |
 | `TELEGRAM_WEBHOOK_SECRET` | secret Telegram sends with every webhook call |
 | `SUPABASE_URL`, `SUPABASE_API_KEY` | vocabulary store (URL and anon key) |
+| `GEMINI_API_KEY` | free Google AI Studio key for the AI example on each word card; `disabled` turns it off |
+| `GEMINI_MODEL` | text binding, default `gemini-3.5-flash-lite`; override it in `.env` |
 | `ADMIN_API_KEY` | bearer key for the admin endpoints (`pnpm generate:key`) |
 | `SWAGGER_ENABLED`, `SWAGGER_USER`, `SWAGGER_PASSWORD` | optional API docs behind Basic auth |
 
@@ -71,8 +73,8 @@ src/
   index.ts, app.ts          entrypoint and app factory
   routes/                   health, telegram-webhook, telegram-admin
   services/                 lesson, word, telegram-template, telegram-bot (rules)
-  repositories/             Vocabulary (Supabase), Chat (Telegram), State (KV) + ports
-  lib/                      telegram.ts, supabase.ts clients
+  repositories/             Vocabulary (Supabase), Chat (Telegram), State (KV), Example (Gemini) + ports
+  lib/                      telegram.ts, supabase.ts, gemini.ts clients
   models/ constants/ schemas/
   common/                   http, auth, testing fakes, case, version
 test/                       Vitest specs

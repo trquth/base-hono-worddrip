@@ -42,7 +42,7 @@
 
 ## Outbound HTTP
 
-- Call Telegram and Supabase RPC only through `httpRequest` (`src/common/http/http-client.ts`): timeout, JSON in and out, and an `HttpClientError` that carries no URL. A client in `src/lib/` maps failures to an `AppError`; it never lets a raw fetch error escape. The one other `fetch` is the picture `HEAD` check (`urlExists`), which swallows every error and returns `false`.
+- Call Telegram, Supabase RPC and Gemini only through `httpRequest` (`src/common/http/http-client.ts`): timeout, JSON in and out, and an `HttpClientError` that carries no URL. A client in `src/lib/` maps failures to an `AppError`; it never lets a raw fetch error escape. The one other `fetch` is the picture `HEAD` check (`urlExists`), which swallows every error and returns `false`.
 
 ## Telegram messages
 

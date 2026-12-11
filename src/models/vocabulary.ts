@@ -22,6 +22,12 @@ export interface WordModel {
   totalPages: number
 }
 
+/** An AI-written example sentence for a word, with its Vietnamese translation. */
+export interface WordExample {
+  en: string
+  vi: string
+}
+
 export interface PageData<T> {
   currentPage: number
   totalPages: number
@@ -29,7 +35,6 @@ export interface PageData<T> {
 }
 
 export type LessonDataModel = PageData<LessonModel>
-export type WordDataModel = PageData<WordModel>
 
 /** Where a chat is in the lesson list. */
 export interface LessonPagingState {
@@ -37,11 +42,14 @@ export interface LessonPagingState {
   totalPages: number
 }
 
-/** Where a chat is in the words of its selected lesson (one word per page). */
-export interface WordPagingState {
-  lesson: string
+/**
+ * Where a chat is in one lesson (one word per page) and the words it has already been shown there
+ * (`wordKey` of each), so no word is shown twice.
+ */
+export interface WordProgressState {
   currentPage: number
   totalPages: number
+  seen: string[]
 }
 
 export interface InlineKeyboardButton {

@@ -1,6 +1,6 @@
 import { TelegramKeys } from '../constants/telegram-keys.ts'
 import { escapeMarkdownV2 } from '../lib/telegram.ts'
-import type { InlineKeyboardButton, LessonDataModel, LessonModel, WordModel } from '../models/vocabulary.ts'
+import type { InlineKeyboardButton, LessonDataModel, LessonModel, WordExample, WordModel } from '../models/vocabulary.ts'
 
 const button = (text: string, data: string): InlineKeyboardButton => ({ text, callback_data: data })
 
@@ -47,6 +47,17 @@ export const startLearningKeyboard = (): InlineKeyboardButton[][] => [
   [button('🔙 Back to Categories', TelegramKeys.BACK_TO_LESSONS), button('🚀 Start Learning', TelegramKeys.START_LEARNING)]
 ]
 
+export function lessonDoneText(lesson: LessonModel, total: number): string {
+  return (
+    `🎉 You have seen all *${total}* words of *${escapeMarkdownV2(lesson.title)}*\\!\n` +
+    'Press Review again to go through them once more\\.'
+  )
+}
+
+export const lessonDoneKeyboard = (): InlineKeyboardButton[][] => [
+  [button('🔙 Back to Lessons', TelegramKeys.BACK_TO_LESSONS), button('🔁 Review again', TelegramKeys.REVIEW_LESSON)]
+]
+
 export const wordMeaningKeyboard = (): InlineKeyboardButton[][] => [
   [button('♥️ Remember', TelegramKeys.REMEMBER_WORD), button('Next Word ➡️', TelegramKeys.NEXT_WORD)]
 ]
@@ -78,10 +89,12 @@ export function highlightWordInSentence(sentence: string, word: string): string 
   }
 }
 
-export function wordMeaningText(word: WordModel): string {
-  return (
+/** The word card; with `example`, two more lines: the AI sentence (word highlighted) and its Vietnamese translation. */
+export function wordMeaningText(word: WordModel, example?: WordExample | null): string {
+  const text =
     `*${escapeMarkdownV2(word.enWord.toUpperCase())}* \\- _${escapeMarkdownV2(word.phonetic)}_\n` +
     `💡\\(${escapeMarkdownV2(word.enPosition)}\\) ${escapeMarkdownV2(word.meaning)}\n` +
     `📖 Ex: ${highlightWordInSentence(word.sentenceEn, word.enWord)}\n`
-  )
+  if (!example) return text
+  return text + `🤖 AI: ${highlightWordInSentence(example.en, word.enWord)}\n` + `🇻🇳 ${escapeMarkdownV2(example.vi)}\n`
 }

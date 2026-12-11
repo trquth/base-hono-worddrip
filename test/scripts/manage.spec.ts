@@ -28,6 +28,7 @@ const ENV_KEYS = [
   'TELEGRAM_WEBHOOK_SECRET',
   'SUPABASE_URL',
   'SUPABASE_API_KEY',
+  'GEMINI_API_KEY',
   'SWAGGER_ENABLED',
   'SWAGGER_USER',
   'SWAGGER_PASSWORD'
@@ -73,7 +74,7 @@ describe('manage.sh: actions', () => {
     expect(r.out).toMatch(/✅ SUPABASE_URL\s+set/)
     expect(r.out).toMatch(/🔸 TELEGRAM_BOT_TOKEN\s+missing/)
     expect(r.out).toMatch(/🔸 SUPABASE_API_KEY\s+missing/)
-    expect(r.out).toContain('(7 not set)')
+    expect(r.out).toContain('(8 not set)')
     expect(r.out).not.toContain(secret)
     expect(r.out).not.toContain('hooks.slack.com')
   })
@@ -81,7 +82,7 @@ describe('manage.sh: actions', () => {
   it('env tells you when there is no .env file', async () => {
     const r = await manage(fixture(), ['env'])
     expect(r.out).toContain('No .env file')
-    expect(r.out).toContain('(9 not set)')
+    expect(r.out).toContain('(10 not set)')
   })
 
   it('env reads a variable from the shell too', async () => {

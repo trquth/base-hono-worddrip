@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getFirstLessonsPage, getNextLessonsPage, getPreviousLessonsPage, selectLesson } from '../../src/services/lesson.service.ts'
-import { nextWord } from '../../src/services/word.service.ts'
+import { nextWord, resetLessonProgress } from '../../src/services/word.service.ts'
 import { makeBot, word } from '../helpers.ts'
 
 describe('lesson paging', () => {
@@ -40,28 +40,74 @@ describe('lesson paging', () => {
 
 describe('selectLesson and nextWord', () => {
   const words = { lesson_id_1: [word('alpha', 'lesson_id_1'), word('beta', 'lesson_id_1')], lesson_id_2: [word('gamma', 'lesson_id_2')] }
+  type Vocab = ReturnType<typeof makeBot>['vocab']
+  type State = ReturnType<typeof makeBot>['state']
+  const next = async (vocab: Vocab, state: State) => {
+    const r = await nextWord(vocab, state, 'c')
+    return r.kind === 'word' ? r.word.enWord : r.kind === 'done' ? `done:${r.total}` : r.kind
+  }
 
   it('selecting an unknown or empty lesson selects nothing', async () => {
     const { vocab, state } = makeBot(2, words)
     expect(await selectLesson(vocab, state, 'c', 'nope')).toBeNull()
     expect(await selectLesson(vocab, state, 'c', '  ')).toBeNull()
-    expect(await nextWord(vocab, state, 'c')).toBeNull()
+    expect(await nextWord(vocab, state, 'c')).toEqual({ kind: 'no-lesson' })
+    expect(await resetLessonProgress(state, 'c')).toBe(false)
   })
 
-  it('serves words in order, then starts over', async () => {
+  it('serves each word once, in order, then says the lesson is done (and keeps saying so)', async () => {
     const { vocab, state } = makeBot(2, words)
     await selectLesson(vocab, state, 'c', 'lesson_id_1')
-    expect((await nextWord(vocab, state, 'c'))?.enWord).toBe('alpha')
-    expect((await nextWord(vocab, state, 'c'))?.enWord).toBe('beta')
-    expect((await nextWord(vocab, state, 'c'))?.enWord).toBe('alpha')
+    expect([await next(vocab, state), await next(vocab, state), await next(vocab, state), await next(vocab, state)]).toEqual([
+      'alpha',
+      'beta',
+      'done:2',
+      'done:2'
+    ])
+    const done = await nextWord(vocab, state, 'c')
+    expect(done).toMatchObject({ kind: 'done', lesson: { id: 'lesson_id_1', title: 'Lesson 1' } })
   })
 
-  it('switching lesson restarts at its first word', async () => {
+  it('saves the shown words per chat and lesson', async () => {
     const { vocab, state } = makeBot(2, words)
     await selectLesson(vocab, state, 'c', 'lesson_id_1')
-    await nextWord(vocab, state, 'c')
-    await nextWord(vocab, state, 'c')
+    await next(vocab, state)
+    expect(await state.get('word-progress:c:lesson_id_1')).toEqual({ currentPage: 1, totalPages: 2, seen: ['alpha'] })
+  })
+
+  it('never repeats a word that appears twice in the lesson', async () => {
+    const dup = { lesson_id_1: [word('alpha', 'lesson_id_1'), word('Alpha ', 'lesson_id_1'), word('beta', 'lesson_id_1')] }
+    const { vocab, state } = makeBot(1, dup)
+    await selectLesson(vocab, state, 'c', 'lesson_id_1')
+    expect([await next(vocab, state), await next(vocab, state), await next(vocab, state)]).toEqual(['alpha', 'beta', 'done:2'])
+  })
+
+  it('resumes a lesson where it stopped after switching to another one', async () => {
+    const { vocab, state } = makeBot(2, words)
+    await selectLesson(vocab, state, 'c', 'lesson_id_1')
+    expect(await next(vocab, state)).toBe('alpha')
     await selectLesson(vocab, state, 'c', 'lesson_id_2')
-    expect((await nextWord(vocab, state, 'c'))?.enWord).toBe('gamma')
+    expect(await next(vocab, state)).toBe('gamma')
+    await selectLesson(vocab, state, 'c', 'lesson_id_1')
+    expect(await next(vocab, state)).toBe('beta')
+  })
+
+  it('resetLessonProgress restarts only the selected lesson', async () => {
+    const { vocab, state } = makeBot(2, words)
+    await selectLesson(vocab, state, 'c', 'lesson_id_2')
+    await next(vocab, state)
+    await selectLesson(vocab, state, 'c', 'lesson_id_1')
+    await next(vocab, state)
+    await next(vocab, state)
+    expect(await resetLessonProgress(state, 'c')).toBe(true)
+    expect(await next(vocab, state)).toBe('alpha')
+    await selectLesson(vocab, state, 'c', 'lesson_id_2')
+    expect(await next(vocab, state)).toBe('done:1')
+  })
+
+  it('a lesson without words is done at once', async () => {
+    const { vocab, state } = makeBot(3, words)
+    await selectLesson(vocab, state, 'c', 'lesson_id_3')
+    expect(await next(vocab, state)).toBe('done:0')
   })
 })

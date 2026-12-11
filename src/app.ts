@@ -4,6 +4,7 @@ import { webhookSecretMiddleware } from './common/auth/webhook-secret.middleware
 import { configureApp } from './common/http/configure-app.ts'
 import { mountDocs } from './common/http/docs.ts'
 import { validationHook } from './common/http/validation.ts'
+import { GeminiExampleRepository } from './repositories/gemini-example.repository.ts'
 import { KvStateRepository } from './repositories/kv-state.repository.ts'
 import { SupabaseVocabularyRepository } from './repositories/supabase-vocabulary.repository.ts'
 import { TelegramChatRepository } from './repositories/telegram-chat.repository.ts'
@@ -26,7 +27,8 @@ function createBot(env: Env): BotDeps {
   return {
     chat: new TelegramChatRepository(env.TELEGRAM_BOT_TOKEN),
     vocab: new SupabaseVocabularyRepository({ url: env.SUPABASE_URL, apiKey: env.SUPABASE_API_KEY }),
-    state: new KvStateRepository(env.STATE)
+    state: new KvStateRepository(env.STATE),
+    examples: new GeminiExampleRepository({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
   }
 }
 

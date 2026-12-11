@@ -1,4 +1,5 @@
-import type { LessonModel, WordModel } from '../../models/vocabulary.ts'
+import type { LessonModel, WordExample, WordModel } from '../../models/vocabulary.ts'
+import { ExampleRepository } from '../../repositories/example.repository.ts'
 import { ChatRepository, type ChatMessageOptions } from '../../repositories/chat.repository.ts'
 import { StateRepository } from '../../repositories/state.repository.ts'
 import { VocabularyRepository } from '../../repositories/vocabulary.repository.ts'
@@ -68,5 +69,18 @@ export class InMemoryVocabularyRepository extends VocabularyRepository {
 
   async getWordImageUrl(word: WordModel): Promise<string | null> {
     return this.missingPictures.has(word.enWord) ? null : `https://img.test/${word.category}__${word.picture}`
+  }
+}
+
+/** In-memory example writer for tests: returns `example` (null by default), or throws `failWith` when set. */
+export class InMemoryExampleRepository extends ExampleRepository {
+  example: WordExample | null = null
+  failWith: Error | null = null
+  readonly asked: string[] = []
+
+  async generate(word: WordModel): Promise<WordExample | null> {
+    this.asked.push(word.enWord)
+    if (this.failWith) throw this.failWith
+    return this.example
   }
 }

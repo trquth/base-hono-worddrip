@@ -1,50 +1,62 @@
 import { WORD_PAGE_SIZE } from '../constants/telegram-keys.ts'
-import type { WordDataModel, WordModel, WordPagingState } from '../models/vocabulary.ts'
+import type { LessonModel, WordModel, WordProgressState } from '../models/vocabulary.ts'
 import type { StateRepository } from '../repositories/state.repository.ts'
 import type { VocabularyRepository } from '../repositories/vocabulary.repository.ts'
-import { getSelectedLessonId } from './lesson.service.ts'
+import { getSelectedLesson } from './lesson.service.ts'
 
-const pagingKey = (chatId: string) => `word-paging:${chatId}`
+export type NextWordResult =
+  | { kind: 'word'; word: WordModel }
+  /** Every word of the lesson has been shown; `total` is how many. */
+  | { kind: 'done'; lesson: LessonModel; total: number }
+  | { kind: 'no-lesson' }
 
-const INITIAL: WordPagingState = { lesson: '', currentPage: 1, totalPages: 0 }
+const progressKey = (chatId: string, lessonId: string) => `word-progress:${chatId}:${lessonId}`
 
-const loadPaging = async (state: StateRepository, chatId: string) =>
-  (await state.get<WordPagingState>(pagingKey(chatId))) ?? INITIAL
+const EMPTY: WordProgressState = { currentPage: 0, totalPages: 0, seen: [] }
 
-async function getWords(
-  vocab: VocabularyRepository,
-  state: StateRepository,
-  chatId: string,
-  lesson: string,
-  page: number
-): Promise<WordDataModel> {
-  const rows = await vocab.getWordsPaging(lesson, page, WORD_PAGE_SIZE)
-  if (rows.length === 0) {
-    const { totalPages } = await loadPaging(state, chatId)
-    const currentPage = page > totalPages ? totalPages + 1 : page
-    if (page > totalPages) await state.set<WordPagingState>(pagingKey(chatId), { lesson, currentPage, totalPages })
-    return { currentPage, totalPages, data: [] }
-  }
-  const totalPages = rows[0]?.totalPages || 1
-  const currentPage = page > totalPages + 1 ? totalPages : page
-  await state.set<WordPagingState>(pagingKey(chatId), { lesson, currentPage, totalPages })
-  return { currentPage, totalPages, data: rows }
-}
+/** Identifies a word within a lesson: the same English word twice counts as one. */
+export const wordKey = (word: WordModel) => word.enWord.trim().toLowerCase()
+
+const loadProgress = async (state: StateRepository, chatId: string, lessonId: string) =>
+  (await state.get<WordProgressState>(progressKey(chatId, lessonId))) ?? EMPTY
 
 /**
- * The next word of the selected lesson: the first one when the lesson just changed, the one after the current
- * otherwise, and back to the first once the end is passed. Null when the chat has not selected a lesson.
+ * The next word of the selected lesson that this chat has not been shown yet, resuming where it stopped in that
+ * lesson. Words already shown (a repeated row, or a double press) are skipped. After the last word it answers `done`
+ * instead of starting over; `resetLessonProgress` starts the lesson again.
  */
-export async function nextWord(
-  vocab: VocabularyRepository,
-  state: StateRepository,
-  chatId: string
-): Promise<WordModel | null> {
-  const lesson = await getSelectedLessonId(state, chatId)
-  if (!lesson) return null
-  const paging = await loadPaging(state, chatId)
-  const page = paging.lesson === lesson ? paging.currentPage + 1 : 1
-  let result = await getWords(vocab, state, chatId, lesson, page)
-  if (result.data.length === 0) result = await getWords(vocab, state, chatId, lesson, 1)
-  return result.data[0] ?? null
+export async function nextWord(vocab: VocabularyRepository, state: StateRepository, chatId: string): Promise<NextWordResult> {
+  const lesson = await getSelectedLesson(state, chatId)
+  if (!lesson?.id) return { kind: 'no-lesson' }
+
+  const progress = await loadProgress(state, chatId, lesson.id)
+  const seen = new Set(progress.seen)
+  let { totalPages } = progress
+  let page = progress.currentPage + 1
+
+  for (;;) {
+    if (totalPages > 0 && page > totalPages) break
+    const word = (await vocab.getWordsPaging(lesson.id, page, WORD_PAGE_SIZE))[0]
+    if (!word) break
+    totalPages = word.totalPages || totalPages || 1
+    if (seen.has(wordKey(word))) {
+      page += 1
+      continue
+    }
+    seen.add(wordKey(word))
+    await state.set<WordProgressState>(progressKey(chatId, lesson.id), { currentPage: page, totalPages, seen: [...seen] })
+    return { kind: 'word', word }
+  }
+
+  const currentPage = Math.max(progress.currentPage, totalPages)
+  await state.set<WordProgressState>(progressKey(chatId, lesson.id), { currentPage, totalPages, seen: [...seen] })
+  return { kind: 'done', lesson, total: seen.size }
+}
+
+/** Forgets the words shown in the selected lesson, so it starts from its first word. Other lessons are kept. */
+export async function resetLessonProgress(state: StateRepository, chatId: string): Promise<boolean> {
+  const lesson = await getSelectedLesson(state, chatId)
+  if (!lesson?.id) return false
+  await state.set<WordProgressState>(progressKey(chatId, lesson.id), EMPTY)
+  return true
 }

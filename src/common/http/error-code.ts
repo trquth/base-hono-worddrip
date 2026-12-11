@@ -5,6 +5,8 @@ export const ErrorCode = {
   TELEGRAM_ERROR: 'TELEGRAM_ERROR',
   /** The vocabulary store (Supabase) failed or answered something unexpected. */
   SUPABASE_ERROR: 'SUPABASE_ERROR',
+  /** Gemini could not write a word example (off-path: the card is sent without it). */
+  GEMINI_ERROR: 'GEMINI_ERROR',
   /** A required server binding is not set. */
   NOT_CONFIGURED: 'NOT_CONFIGURED',
   VALIDATION_ERROR: 'VALIDATION_ERROR',

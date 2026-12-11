@@ -8,7 +8,8 @@ export const TelegramKeys = {
   BACK_TO_LESSONS: 'back_to_lessons',
   START_LEARNING: 'start_learning',
   REMEMBER_WORD: 'remember_word',
-  NEXT_WORD: 'next_word'
+  NEXT_WORD: 'next_word',
+  REVIEW_LESSON: 'review_lesson'
 } as const
 
 /** A button that selects a lesson carries `lesson_<id>`. */

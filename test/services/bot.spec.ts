@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ErrorCode, err } from '../../src/common/http/error-code.ts'
 import type { TelegramUpdate } from '../../src/schemas/telegram-update.schema.ts'
 import { handleUpdate } from '../../src/services/telegram-bot.service.ts'
 import { makeBot, word } from '../helpers.ts'
@@ -93,6 +94,68 @@ describe('handleUpdate', () => {
     await handleUpdate(bot, press('start_learning'), CHAT)
     expect(bot.chat.sent[1]).toMatchObject({ kind: 'text' })
     expect(bot.chat.sent[1]!.text).toContain('*ALPHA*')
+  })
+
+  it('adds the AI example and its translation to the word card', async () => {
+    const bot = makeBot(2, words)
+    bot.examples.example = { en: 'The alpha test is easy.', vi: 'Bài kiểm tra alpha dễ.' }
+    await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
+    await handleUpdate(bot, press('start_learning'), CHAT)
+    expect(bot.examples.asked).toEqual(['alpha'])
+    expect(bot.chat.sent[1]).toMatchObject({ kind: 'photo' })
+    expect(bot.chat.sent[1]!.text).toContain('🤖 AI: The *ALPHA* test is easy\\.\n🇻🇳 Bài kiểm tra alpha dễ\\.\n')
+  })
+
+  it('still sends the word card, picture and buttons when the AI example fails, logging only the code', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const bot = makeBot(2, words)
+      bot.examples.failWith = err(502, ErrorCode.GEMINI_ERROR, 'Could not generate an example.')
+      await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
+      await handleUpdate(bot, press('start_learning'), CHAT)
+      expect(bot.chat.sent[1]).toMatchObject({ kind: 'photo', photoUrl: 'https://img.test/lesson_id_1__alpha.png' })
+      expect(bot.chat.sent[1]!.text).not.toContain('🤖')
+      expect(bot.chat.sent[1]!.options.keyboard![0]!.map((b) => b.callback_data)).toEqual(['remember_word', 'next_word'])
+      expect(log).toHaveBeenCalledWith('word example failed:', 'GEMINI_ERROR')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
+  it('sends the card without AI lines when the example generator is off', async () => {
+    const bot = makeBot(2, words)
+    await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
+    await handleUpdate(bot, press('start_learning'), CHAT)
+    expect(bot.chat.sent[1]!.text).not.toContain('🤖')
+  })
+
+  it('after the last word sends the lesson-done message instead of starting over', async () => {
+    const bot = makeBot(2, words)
+    await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
+    for (const key of ['start_learning', 'next_word', 'next_word']) await handleUpdate(bot, press(key), CHAT)
+    const done = bot.chat.sent.at(-1)!
+    expect(done).toMatchObject({ kind: 'text', text: '🎉 You have seen all *2* words of *Lesson 1*\\!\nPress Review again to go through them once more\\.' })
+    expect(done.options.keyboard).toEqual([
+      [
+        { text: '🔙 Back to Lessons', callback_data: 'back_to_lessons' },
+        { text: '🔁 Review again', callback_data: 'review_lesson' }
+      ]
+    ])
+    expect(bot.chat.sent.filter((m) => m.kind === 'photo').map((m) => m.text.split(' ')[0])).toEqual(['*ALPHA*', '*BETA*'])
+  })
+
+  it('Review again starts the lesson from its first word', async () => {
+    const bot = makeBot(2, words)
+    await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
+    for (const key of ['start_learning', 'next_word', 'next_word', 'review_lesson']) await handleUpdate(bot, press(key), CHAT)
+    expect(bot.chat.sent.at(-1)!.text).toContain('*ALPHA*')
+    expect(bot.chat.acked).toHaveLength(5)
+  })
+
+  it('Review again with no lesson selected asks to choose one', async () => {
+    const bot = makeBot(2, words)
+    await handleUpdate(bot, press('review_lesson'), CHAT)
+    expect(bot.chat.sent[0]!.text).toContain('Please choose a lesson first')
   })
 
   it('asks to choose a lesson when words are requested before any is selected', async () => {

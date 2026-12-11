@@ -1,6 +1,9 @@
 import { LESSON_PREFIX, TelegramKeys } from '../constants/telegram-keys.ts'
 import type { TelegramUpdate } from '../schemas/telegram-update.schema.ts'
+import { AppError } from '../common/http/error-code.ts'
 import type { ChatRepository } from '../repositories/chat.repository.ts'
+import type { ExampleRepository } from '../repositories/example.repository.ts'
+import type { WordExample, WordModel } from '../models/vocabulary.ts'
 import type { StateRepository } from '../repositories/state.repository.ts'
 import type { VocabularyRepository } from '../repositories/vocabulary.repository.ts'
 import {
@@ -11,6 +14,8 @@ import {
 } from './lesson.service.ts'
 import {
   chooseLessonFirstText,
+  lessonDoneKeyboard,
+  lessonDoneText,
   lessonListKeyboard,
   lessonListText,
   noLessonsText,
@@ -20,12 +25,13 @@ import {
   wordMeaningKeyboard,
   wordMeaningText
 } from './telegram-template.service.ts'
-import { nextWord } from './word.service.ts'
+import { nextWord, resetLessonProgress } from './word.service.ts'
 
 export type BotDeps = {
   chat: ChatRepository
   vocab: VocabularyRepository
   state: StateRepository
+  examples: ExampleRepository
 }
 
 async function sendLessons(deps: BotDeps, chatId: string, page: 'first' | 'next' | 'previous') {
@@ -44,15 +50,31 @@ async function sendSelectedLesson(deps: BotDeps, chatId: string, lessonId: strin
   await deps.chat.sendText(chatId, selectedLessonText(lesson), { keyboard: startLearningKeyboard() })
 }
 
+async function exampleFor(deps: BotDeps, word: WordModel): Promise<WordExample | null> {
+  try {
+    return await deps.examples.generate(word)
+  } catch (error) {
+    // Only the code: the error never carries the key or URL, but nothing else is needed to diagnose it.
+    console.error('word example failed:', error instanceof AppError ? error.code : 'UNKNOWN')
+    return null
+  }
+}
+
 async function sendWord(deps: BotDeps, chatId: string) {
-  const word = await nextWord(deps.vocab, deps.state, chatId)
-  if (!word) {
+  const result = await nextWord(deps.vocab, deps.state, chatId)
+  if (result.kind === 'no-lesson') {
     await deps.chat.sendText(chatId, chooseLessonFirstText)
     return
   }
-  const text = wordMeaningText(word)
+  if (result.kind === 'done') {
+    await deps.chat.sendText(chatId, lessonDoneText(result.lesson, result.total), { keyboard: lessonDoneKeyboard() })
+    return
+  }
+  const { word } = result
+  // The AI example is extra: fetched alongside the picture, and the card goes out without it if it fails.
+  const [photo, example] = await Promise.all([deps.vocab.getWordImageUrl(word), exampleFor(deps, word)])
+  const text = wordMeaningText(word, example)
   const options = { keyboard: wordMeaningKeyboard() }
-  const photo = await deps.vocab.getWordImageUrl(word)
   // A word without a reachable picture is still worth showing.
   if (photo) await deps.chat.sendPhoto(chatId, photo, text, options)
   else await deps.chat.sendText(chatId, text, options)
@@ -69,6 +91,9 @@ async function handleCallback(deps: BotDeps, chatId: string, command: string) {
       return sendLessons(deps, chatId, 'first')
     case TelegramKeys.START_LEARNING:
     case TelegramKeys.NEXT_WORD:
+      return sendWord(deps, chatId)
+    case TelegramKeys.REVIEW_LESSON:
+      await resetLessonProgress(deps.state, chatId)
       return sendWord(deps, chatId)
     default:
       if (command.startsWith(LESSON_PREFIX)) return sendSelectedLesson(deps, chatId, command.slice(LESSON_PREFIX.length))

@@ -12,6 +12,8 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `TELEGRAM_WEBHOOK_SECRET` | `bindings.secret()` | 1-256 chars of `A-Za-z0-9_-`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token`. `pnpm generate:key` makes a suitable one |
 | `SUPABASE_URL` | `bindings.secret()` | project URL, `https://<ref>.supabase.co` |
 | `SUPABASE_API_KEY` | `bindings.secret()` | the project's anon key (the RPC functions and the public image bucket are readable with it) |
+| `GEMINI_API_KEY` | `bindings.secret()` | free key from Google AI Studio (https://aistudio.google.com/apikey) for the AI example on each word card; `disabled` turns it off (a required binding, so set it either way) |
+| `GEMINI_MODEL` | `bindings.text('gemini-3.5-flash-lite')` | the Gemini model; not a secret. Change the default in `cloudflare.config.ts`, or override it locally in `.env` |
 | `ADMIN_API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set` and `/info`; 32+ random characters (`pnpm generate:key`) |
 | `SWAGGER_ENABLED` | `bindings.secret()` | `true` turns on `/docs` and `/docs-json`; anything else keeps them 404 |
 | `SWAGGER_USER`, `SWAGGER_PASSWORD` | `bindings.secret()` | Basic auth for the docs on any non-local host. Required bindings, so set them (any value) even while the docs are off |

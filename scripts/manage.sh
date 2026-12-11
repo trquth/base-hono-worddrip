@@ -133,7 +133,7 @@ a_env() {
   task "🔐 Environment status (values are never shown)" 1
   ui_step "Read .env and the shell"
   local key value req missing=0
-  for key in ADMIN_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_WEBHOOK_SECRET SUPABASE_URL SUPABASE_API_KEY \
+  for key in ADMIN_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_WEBHOOK_SECRET SUPABASE_URL SUPABASE_API_KEY GEMINI_API_KEY \
     SWAGGER_ENABLED SWAGGER_USER SWAGGER_PASSWORD; do
     value=${!key:-}
     if [ -z "$value" ] && [ -f .env ]; then
@@ -143,6 +143,7 @@ a_env() {
       ADMIN_API_KEY) req="${RED}required${R}" ;;
       TELEGRAM_*) req="${DIM}Telegram${R}" ;;
       SUPABASE_*) req="${DIM}Supabase${R}" ;;
+      GEMINI_*) req="${DIM}AI examples (or disabled)${R}" ;;
       *) req="${DIM}Swagger docs${R}" ;;
     esac
     if [ -n "$value" ]; then printf '  ✅ %-24s set\n' "$key"
