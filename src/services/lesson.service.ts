@@ -70,3 +70,24 @@ export async function getSelectedLesson(state: StateRepository, chatId: string):
 export async function getSelectedLessonId(state: StateRepository, chatId: string): Promise<string> {
   return (await getSelectedLesson(state, chatId))?.id ?? ''
 }
+
+/** Lessons asked for per Supabase call when listing them all, and a stop in case `totalPages` is ever wrong. */
+const ALL_LESSONS_PAGE_SIZE = 100
+const ALL_LESSONS_MAX_PAGES = 20
+
+export type LessonSummary = Pick<LessonModel, 'id' | 'title' | 'viTitle' | 'sort' | 'totalWord'>
+
+/**
+ * Every lesson, in the store's order, read page by page. Read-only: unlike the lesson list in the bot, it saves no
+ * chat's position.
+ */
+export async function getAllLessons(vocab: VocabularyRepository): Promise<{ total: number; lessons: LessonSummary[] }> {
+  const lessons: LessonSummary[] = []
+  for (let page = 1; page <= ALL_LESSONS_MAX_PAGES; page++) {
+    const rows = await vocab.getLessonsPaging(page, ALL_LESSONS_PAGE_SIZE)
+    for (const { id, title, viTitle, sort, totalWord } of rows) lessons.push({ id, title, viTitle, sort, totalWord })
+    const totalPages = rows[0]?.totalPages || 1
+    if (rows.length < ALL_LESSONS_PAGE_SIZE || page >= totalPages) break
+  }
+  return { total: lessons.length, lessons }
+}

@@ -16,7 +16,7 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `SUPABASE_API_KEY` | `bindings.secret()` | the project's anon key (the RPC functions and the public image bucket are readable with it) |
 | `GEMINI_API_KEY` | `bindings.secret()` | free key from Google AI Studio (https://aistudio.google.com/apikey) for the AI example on each word card; `disabled` turns it off (a required binding, so set it either way) |
 | `GEMINI_MODEL` | `bindings.text('gemini-3.5-flash-lite')` | the Gemini model; not a secret. Change the default in `cloudflare.config.ts`, or override it locally in `.env` |
-| `API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set`, `/info`, `/words/next` and `/lessons/{lessonId}/words`; 32+ random characters (`pnpm generate:key`) |
+| `API_KEY` | `bindings.secret()` | bearer key for `/telegram/webhook/set`, `/info`, `/words/next`, `/words/send`, `/words/example`, `/lessons`, `/lessons/{lessonId}/words` and `/health/supabase`; 32+ random characters (`pnpm generate:key`) |
 | `SWAGGER_ENABLED` | `bindings.secret()` | `true` turns on `/docs` and `/docs-json`; anything else keeps them 404 |
 | `SWAGGER_USER`, `SWAGGER_PASSWORD` | `bindings.secret()` | Basic auth for the docs on any non-local host. Required bindings, so set them (any value) even while the docs are off |
 
@@ -46,6 +46,12 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 2. `deploy` (environment `production`): downloads that build, checks the Cloudflare secrets, dry-runs `cf deploy --prebuilt --dry-run`, then `cf deploy --prebuilt`. What was tested is exactly what ships.
 
 One-time setup: create a Cloudflare API token with **Edit Cloudflare Workers** (this account only), add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and set the Worker's own secrets with the `cf` CLI (the workflow never reads them). Optional: the repository variable `WORKER_URL` links the deployment.
+
+## Apps Script scheduler
+
+`gas/` holds a Google Apps Script that sends the next word five times a day by calling `POST /words/send` (setup, schedule and failures in [gas/README.md](../gas/README.md)). Its Script Properties are `API_KEY` (the Worker's) and `WORKER_URL` (the deployed Worker's https URL).
+
+`.github/workflows/gas.yml` ("Push Apps Script") pushes `gas/Code.gs` and `gas/appsscript.json` to that Apps Script project with clasp, only when started on `main`: `pnpm gas:push` (`scripts/push-gas.sh`, `gh workflow run`), `pnpm manage gas` or the Actions tab. It writes `package.json`'s version into `Code.gs` (`VERSION`) first. It needs the repository secret `CLASPRC_JSON` (the contents of `~/.clasprc.json` from `npx @google/clasp@3.4.1 login`; a Google refresh token, written owner-only, never printed, removed after the push) and `GAS_SCRIPT_ID` (a repository variable or secret, not an Environment one). Its last job reports the result to Telegram through base-hono-buzz's `notify.yml` with the repository secret `NOTIFY_API_KEY` (skipped quietly without it). `test/workflow/gas.spec.ts` checks it.
 
 ## Release
 

@@ -60,6 +60,7 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
   app.use('/telegram/webhook/*', authMiddleware)
   app.route('/telegram/webhook', telegramAdminRoute)
   app.use('/words/*', authMiddleware)
+  app.use('/lessons', authMiddleware)
   app.use('/lessons/*', authMiddleware)
   app.route('/', wordsRoute)
 

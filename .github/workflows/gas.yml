@@ -1,0 +1,156 @@
+# Pushes the Google Apps Script in gas/ (Code.gs, appsscript.json) to its Apps Script project with clasp. It runs
+# only when started: `pnpm gas:push` (scripts/push-gas.sh, which calls `gh workflow run`) or the Actions tab, on main.
+# Before the push it writes package.json's version into Code.gs (VERSION). The time triggers installed by
+# installTriggers keep running and always use the latest pushed code (each run calls the Worker's POST /words/send). Needs the repository secret CLASPRC_JSON (the contents of
+# ~/.clasprc.json written by `npx @google/clasp login`; it holds a Google refresh token, so it is never printed) and
+# GAS_SCRIPT_ID (Apps Script editor → Project Settings → Script ID), a repository variable or secret (not an
+# Environment one). The last job reports the result to Telegram through base-hono-buzz's notify.yml (POST
+# /notify/telegram/build on https://buzz.tranquthien.workers.dev, with NOTIFY_API_KEY), like the Worker deploy.
+# See gas/README.md.
+name: Push Apps Script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gas-push
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: Push gas/ to Apps Script
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.stamp.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check Apps Script secrets
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID || secrets.GAS_SCRIPT_ID }}
+        run: |
+          failed=0
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::Missing: CLASPRC_JSON. Add it as a repository secret (Settings → Secrets and variables → Actions → Secrets), with the whole contents of ~/.clasprc.json (see gas/README.md)."
+            failed=1
+          fi
+          if [ -z "$(printf '%s' "$GAS_SCRIPT_ID" | tr -d '[:space:]')" ]; then
+            echo "::error::Missing: GAS_SCRIPT_ID. Add it as a repository variable (Settings → Secrets and variables → Actions → Variables → New repository variable), or as a repository secret, not under an Environment."
+            failed=1
+          fi
+          exit "$failed"
+
+      - name: Write clasp credentials and project file
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID || secrets.GAS_SCRIPT_ID }}
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          node -e 'JSON.parse(require("fs").readFileSync(process.env.HOME + "/.clasprc.json", "utf8"))' ||
+            { echo "::error::CLASPRC_JSON is not valid JSON: paste the whole ~/.clasprc.json file."; exit 1; }
+          node -e 'require("fs").writeFileSync("gas/.clasp.json", JSON.stringify({ scriptId: process.env.GAS_SCRIPT_ID.trim(), rootDir: "." }) + "\n")'
+
+      - name: Stamp the project version
+        id: stamp
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = require("./package.json").version;
+            const file = "gas/Code.gs";
+            const src = fs.readFileSync(file, "utf8");
+            const placeholder = "var VERSION = \x27dev\x27;";
+            if (!src.includes(placeholder)) { console.error("::error::" + placeholder + " not found in " + file); process.exit(1); }
+            fs.writeFileSync(file, src.replace(placeholder, "var VERSION = \x27" + version + "\x27;"));
+            console.log("Code.gs VERSION = " + version);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\n");
+          '
+
+      - name: Show the target project
+        working-directory: gas
+        env:
+          # Only the variable: an id stored as a secret would be masked (***) in the log anyway.
+          GAS_SCRIPT_ID_VAR: ${{ vars.GAS_SCRIPT_ID }}
+          # true/false only, never the value: a secret of the same name masks the variable (***) in the log.
+          GAS_SCRIPT_ID_ALSO_SECRET: ${{ secrets.GAS_SCRIPT_ID != '' }}
+        run: |
+          version=$(node -p 'require("../package.json").version')
+          echo "Version: $version"
+          note=""
+          if [ -n "$GAS_SCRIPT_ID_VAR" ]; then
+            id=$(printf '%s' "$GAS_SCRIPT_ID_VAR" | tr -d '[:space:]')
+            link="https://script.google.com/d/$id/edit (Script ID ends with …${id: -6})"
+          else
+            link="(GAS_SCRIPT_ID is a secret, so the link is hidden; set it as a repository variable to see it)"
+          fi
+          if [ "$GAS_SCRIPT_ID_ALSO_SECRET" = "true" ]; then
+            note="GAS_SCRIPT_ID is also saved as a secret, so GitHub masks it (***): delete the secret GAS_SCRIPT_ID and keep the variable."
+            echo "::warning::$note"
+          fi
+          echo "Apps Script project: $link"
+          echo "Files to push:"
+          npx --yes @google/clasp@3.4.1 status
+          {
+            echo "### Apps Script push"
+            echo ""
+            echo "- Version: \`$version\`"
+            echo "- Project: $link"
+            echo "- Files: \`Code.gs\`, \`appsscript.json\`"
+            [ -z "$note" ] || echo "- ⚠️ $note"
+            echo ""
+            echo "Reload the Apps Script editor to see the new code; \`VERSION\` in \`Code.gs\` shows the pushed version."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push with clasp
+        working-directory: gas
+        run: |
+          set -o pipefail
+          if npx --yes @google/clasp@3.4.1 push --force 2>&1 | tee "$RUNNER_TEMP/clasp-push.log"; then
+            exit 0
+          fi
+          log=$(cat "$RUNNER_TEMP/clasp-push.log")
+          case "$log" in
+            *"insufficient authentication scopes"*|*invalid_grant*|*"invalid_token"*)
+              echo "::error::The clasp login in CLASPRC_JSON cannot push: run npx @google/clasp@3.4.1 logout, then login (allow every permission), and update CLASPRC_JSON." ;;
+            *"has not enabled the Apps Script API"*)
+              echo "::error::Turn on the Apps Script API at https://script.google.com/home/usersettings, wait a minute, then run again." ;;
+            *"Requested entity was not found"*|*"not found"*)
+              echo "::error::No Apps Script project with that GAS_SCRIPT_ID: use the Script ID from Project Settings → IDs (not a Deployment ID)." ;;
+            *)
+              echo "::error::clasp push failed (see the log above)." ;;
+          esac
+          exit 1
+
+      - name: Remove clasp credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
+
+  notify:
+    name: Report the result
+    needs: [push]
+    # Runs whether the push succeeded, failed or was cancelled
+    if: ${{ always() }}
+    uses: trquth/base-hono-buzz/.github/workflows/notify.yml@main
+    with:
+      status: ${{ needs.push.result == 'success' && 'success' || (needs.push.result == 'failure' && 'failure' || 'cancelled') }}
+      project: Worddrip · Apps Script
+      message: ${{ needs.push.result == 'success' && format('Pushed Code.gs and appsscript.json, v{0}', needs.push.outputs.version) || '' }}
+      failed_stage: Push gas/ to Apps Script
+      # The editor link, from the variable only (the Script ID is not secret).
+      live_url: ${{ vars.GAS_SCRIPT_ID && format('https://script.google.com/d/{0}/edit', vars.GAS_SCRIPT_ID) || '' }}
+    # Posts to POST /notify/telegram/build on the buzz notifier; skipped quietly if NOTIFY_API_KEY is unset.
+    secrets:
+      NOTIFY_URL: ${{ 'https://buzz.tranquthien.workers.dev' }}
+      NOTIFY_API_KEY: ${{ secrets.NOTIFY_API_KEY }}

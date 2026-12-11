@@ -49,7 +49,7 @@ const manage = (dir: string, args: string[], stdin = '') =>
   })
 
 const ACTIONS = [
-  'dev', 'docs', 'health', 'env', 'key', 'check', 'typecheck', 'test', 'build', 'install', 'release-dry', 'release'
+  'dev', 'docs', 'health', 'env', 'key', 'check', 'typecheck', 'test', 'build', 'install', 'release-dry', 'release', 'gas'
 ]
 
 describe('manage.sh: actions', () => {

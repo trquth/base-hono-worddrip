@@ -53,6 +53,8 @@ The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 | POST `/telegram/webhook/set` | bearer `API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
 | GET `/telegram/webhook/info` | bearer `API_KEY` | webhook state and last error |
 | POST `/words/next` | bearer `API_KEY` | next word of the chat's selected lesson (picture URL, AI example); saves progress like Next Word |
+| POST `/words/send` | bearer `API_KEY` | send the next word to the chat, like Next Word (used by the Apps Script scheduler) |
+| GET `/lessons` | bearer `API_KEY` | all lessons (id, title, Vietnamese title, order, word count), read-only |
 | GET `/lessons/{lessonId}/words` | bearer `API_KEY` | one page of a lesson's words (`?page=1&pageSize=10`, max 20), read-only |
 | POST `/words/example` | bearer `API_KEY` | Gemini example sentence and Vietnamese translation for any word (body `{ "word", "partOfSpeech"? }`) |
 | GET `/docs`, `/docs-json` | Basic auth, if enabled | OpenAPI / Swagger UI |
@@ -70,6 +72,7 @@ Responses use the envelope `{ success, data, message, timestamp }` or `{ success
 | `pnpm run deploy` | `cf deploy` |
 | `pnpm generate:key` | print a random key (writes nothing) |
 | `pnpm release [bump] [--dry-run]` | bump, tag and push; the tag deploys |
+| `pnpm gas:push [--watch]` | push `gas/` to Google Apps Script (runs the GitHub workflow `gas.yml` on main) |
 | `pnpm manage [action]` | interactive script menu |
 
 ## 🏗️ Project structure
@@ -77,12 +80,13 @@ Responses use the envelope `{ success, data, message, timestamp }` or `{ success
 ```
 src/
   index.ts, app.ts          entrypoint and app factory
-  routes/                   health, telegram-webhook, telegram-admin
+  routes/                   health, telegram-webhook, telegram-admin, words
   services/                 lesson, word, telegram-template, telegram-bot (rules)
   repositories/             Vocabulary (Supabase), Chat (Telegram), State (KV), Example (Gemini) + ports
   lib/                      telegram.ts, supabase.ts, gemini.ts clients
   models/ constants/ schemas/
   common/                   http, auth, testing fakes, case, version
+gas/                        Google Apps Script scheduler: sends a word at 7, 11, 14, 17, 21 h (see gas/README.md)
 test/                       Vitest specs
 docs/                       architecture, standards, deployment, AI rules, OpenSpec
 ```

@@ -191,3 +191,94 @@ describe('POST /words/example', () => {
     expect(await res.json()).toMatchObject({ error: { code: 'GEMINI_ERROR', message: 'Could not generate an example.' } })
   })
 })
+
+describe('GET /lessons', () => {
+  const all = (bot: Bot, headers: Record<string, string> = admin) => createApp({ bot }).request('/lessons', { headers }, ENV)
+
+  it('answers 401 without the key', async () => {
+    const res = await all(makeBot(2), {})
+    expect(res.status).toBe(401)
+    expect(await res.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+  })
+
+  it('returns every lesson in order with only the lesson fields, and leaves the bot state alone', async () => {
+    const bot = makeBot(3)
+    const res = await all(bot)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { data: { total: number; lessons: Record<string, unknown>[] } }
+    expect(body.data.total).toBe(3)
+    expect(body.data.lessons.map((l) => l.id)).toEqual(['lesson_id_1', 'lesson_id_2', 'lesson_id_3'])
+    expect(body.data.lessons[0]).toEqual({ id: 'lesson_id_1', title: 'Lesson 1', viTitle: 'Bai 1', sort: 1, totalWord: 3 })
+    expect(bot.state.values.size).toBe(0)
+  })
+
+  it('reads every page when there are more lessons than one page holds', async () => {
+    const bot = makeBot(250)
+    const spy = vi.spyOn(bot.vocab, 'getLessonsPaging')
+    const body = (await (await all(bot)).json()) as { data: { total: number; lessons: { id: string }[] } }
+    expect(body.data.total).toBe(250)
+    expect(body.data.lessons.at(-1)?.id).toBe('lesson_id_250')
+    expect(spy.mock.calls).toEqual([[1, 100], [2, 100], [3, 100]])
+  })
+
+  it('answers an empty list when there are no lessons', async () => {
+    expect(await (await all(makeBot(0))).json()).toMatchObject({ data: { total: 0, lessons: [] } })
+  })
+
+  it('answers 502 SUPABASE_ERROR with the reason when Supabase fails', async () => {
+    const bot = makeBot(2)
+    vi.spyOn(bot.vocab, 'getLessonsPaging').mockRejectedValue(
+      err(502, ErrorCode.SUPABASE_ERROR, 'Could not read the vocabulary store.', { reason: 'unauthorized', upstreamStatus: 401 })
+    )
+    const res = await all(bot)
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ error: { code: 'SUPABASE_ERROR', reason: 'unauthorized', upstreamStatus: 401 } })
+  })
+})
+
+describe('POST /words/send', () => {
+  const send = (bot: Bot, headers: Record<string, string> = admin) =>
+    createApp({ bot }).request('/words/send', { method: 'POST', headers }, ENV)
+
+  it('answers 401 without the key and sends nothing', async () => {
+    const bot = botWithWords()
+    expect((await send(bot, {})).status).toBe(401)
+    expect(bot.chat.sent).toEqual([])
+  })
+
+  it('sends the next word card to the configured chat, like Next Word, and saves progress', async () => {
+    const bot = botWithWords()
+    await selectLesson(bot.vocab, bot.state, '42', 'lesson_id_1')
+    const res = await send(bot)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ data: { status: 'sent', word: 'alpha' } })
+    expect(bot.chat.sent).toHaveLength(1)
+    expect(bot.chat.sent[0]).toMatchObject({ kind: 'photo', chatId: '42', photoUrl: 'https://img.test/schools__alpha.png' })
+    expect(bot.chat.sent[0]!.options.keyboard?.flat().map((b) => b.callback_data)).toContain('next_word')
+    expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'sent', word: 'beta' } })
+  })
+
+  it('sends the lesson-done message after the last word', async () => {
+    const bot = makeBot(1, { lesson_id_1: [word('alpha')] })
+    await selectLesson(bot.vocab, bot.state, '42', 'lesson_id_1')
+    await send(bot)
+    expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'done', total: 1 } })
+    expect(bot.chat.sent.at(-1)!.text).toContain('You have seen all')
+  })
+
+  it('sends the pick-a-lesson message when no lesson is selected', async () => {
+    const bot = botWithWords()
+    expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'no-lesson' } })
+    expect(bot.chat.sent[0]).toMatchObject({ kind: 'text', chatId: '42' })
+    expect(bot.chat.sent[0]!.text).toContain('all\\_lessons')
+  })
+
+  it('answers 502 TELEGRAM_ERROR when the message cannot be delivered', async () => {
+    const bot = botWithWords()
+    await selectLesson(bot.vocab, bot.state, '42', 'lesson_id_1')
+    vi.spyOn(bot.chat, 'sendPhoto').mockRejectedValue(err(502, ErrorCode.TELEGRAM_ERROR, 'Could not reach Telegram.'))
+    const res = await send(bot)
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ error: { code: 'TELEGRAM_ERROR' } })
+  })
+})

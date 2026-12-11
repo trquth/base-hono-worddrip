@@ -32,3 +32,6 @@ lerna-debug.log*
 
 # misc
 .DS_Store
+
+# clasp project file, written by .github/workflows/gas.yml from the GAS_SCRIPT_ID variable
+gas/.clasp.json

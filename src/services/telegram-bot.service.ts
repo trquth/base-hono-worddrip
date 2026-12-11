@@ -48,15 +48,18 @@ async function sendSelectedLesson(deps: BotDeps, chatId: string, lessonId: strin
   await deps.chat.sendText(chatId, selectedLessonText(lesson), { keyboard: startLearningKeyboard() })
 }
 
-async function sendWord(deps: BotDeps, chatId: string) {
+/** What one Next Word sent: a word card, the lesson-done message, or the pick-a-lesson message. */
+export type SentWord = { status: 'sent'; word: string } | { status: 'done'; total: number } | { status: 'no-lesson' }
+
+async function sendWord(deps: BotDeps, chatId: string): Promise<SentWord> {
   const result = await nextWord(deps.vocab, deps.state, chatId)
   if (result.kind === 'no-lesson') {
     await deps.chat.sendText(chatId, chooseLessonFirstText)
-    return
+    return { status: 'no-lesson' }
   }
   if (result.kind === 'done') {
     await deps.chat.sendText(chatId, lessonDoneText(result.lesson, result.total), { keyboard: lessonDoneKeyboard() })
-    return
+    return { status: 'done', total: result.total }
   }
   const { word } = result
   // The AI example is extra: fetched alongside the picture, and the card goes out without it if it fails.
@@ -66,6 +69,15 @@ async function sendWord(deps: BotDeps, chatId: string) {
   // A word without a reachable picture is still worth showing.
   if (photo) await deps.chat.sendPhoto(chatId, photo, text, options)
   else await deps.chat.sendText(chatId, text, options)
+  return { status: 'sent', word: word.enWord }
+}
+
+/**
+ * Sends the next word to the chat exactly as the Next Word button does (for the Apps Script scheduler). Unlike the
+ * webhook, failures are thrown, so the caller sees them.
+ */
+export function sendNextWord(deps: BotDeps, chatId: string): Promise<SentWord> {
+  return sendWord(deps, chatId)
 }
 
 async function handleCallback(deps: BotDeps, chatId: string, command: string) {

@@ -1,0 +1,4 @@
+# clasp pushes only these files (gas/README.md and the generated .clasp.json stay local).
+**/**
+!Code.gs
+!appsscript.json

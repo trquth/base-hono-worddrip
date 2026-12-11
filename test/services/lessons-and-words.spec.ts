@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getFirstLessonsPage, getNextLessonsPage, getPreviousLessonsPage, selectLesson } from '../../src/services/lesson.service.ts'
+import { getAllLessons, getFirstLessonsPage, getNextLessonsPage, getPreviousLessonsPage, selectLesson } from '../../src/services/lesson.service.ts'
 import { getLessonWords, nextWord, resetLessonProgress } from '../../src/services/word.service.ts'
 import { makeBot, word } from '../helpers.ts'
 
@@ -126,5 +126,18 @@ describe('getLessonWords', () => {
     const { vocab } = makeBot(1, { lesson_id_1: [word('alpha')] })
     expect(await getLessonWords(vocab, 'lesson_id_1', 9, 2)).toMatchObject({ currentPage: 9, totalPages: 2, words: [] })
     expect(await getLessonWords(vocab, 'missing', 1, 10)).toBeNull()
+  })
+})
+
+describe('getAllLessons', () => {
+  it('collects every page, exactly 100 included, and stops at the last one', async () => {
+    const { vocab } = makeBot(100)
+    const result = await getAllLessons(vocab)
+    expect(result.total).toBe(100)
+    expect(result.lessons[99]).toEqual({ id: 'lesson_id_100', title: 'Lesson 100', viTitle: 'Bai 100', sort: 100, totalWord: 3 })
+  })
+
+  it('is empty without lessons', async () => {
+    expect(await getAllLessons(makeBot(0).vocab)).toEqual({ total: 0, lessons: [] })
   })
 })

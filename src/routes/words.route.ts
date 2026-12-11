@@ -4,6 +4,7 @@ import { ok } from '../common/http/envelope.ts'
 import { ErrorCode, err } from '../common/http/error-code.ts'
 import {
   geminiErrorResponse,
+  telegramErrorResponse,
   notConfiguredResponse,
   notFoundResponse,
   okResponse,
@@ -14,13 +15,17 @@ import {
 import { validationHook } from '../common/http/validation.ts'
 import type { LessonModel } from '../models/vocabulary.ts'
 import {
+  allLessonsSchema,
   lessonWordsParamsSchema,
   lessonWordsQuerySchema,
   lessonWordsSchema,
   nextWordResultSchema,
+  sentWordSchema,
   wordExampleBodySchema,
   wordExampleResultSchema
 } from '../schemas/word.schema.ts'
+import { getAllLessons } from '../services/lesson.service.ts'
+import { sendNextWord } from '../services/telegram-bot.service.ts'
 import { generateWordExample, getLessonWords, nextWordCard } from '../services/word.service.ts'
 
 /** Only the documented lesson fields; the store may add paging fields. */
@@ -60,6 +65,39 @@ const lessonWordsRoute = createRoute({
   }
 })
 
+const sendRoute = createRoute({
+  method: 'post',
+  path: '/words/send',
+  tags: ['Words'],
+  summary: 'Send the next word to Telegram',
+  description:
+    'Sends the next word of the selected lesson to `TELEGRAM_CHAT_ID`, exactly as the Next Word button does (card, ' +
+    'AI example, buttons; progress saved). Used by the Apps Script scheduler (`gas/`). `status`: `sent`, `done` (the ' +
+    'lesson-done message was sent) or `no-lesson` (the pick-a-lesson message was sent). Unlike the webhook, a Telegram ' +
+    'or Supabase failure is returned (502), so the scheduler sees it.',
+  security: [{ Bearer: [] }],
+  responses: {
+    200: okResponse(sentWordSchema, 'What was sent.'),
+    401: unauthorizedResponse,
+    502: telegramErrorResponse,
+    503: notConfiguredResponse
+  }
+})
+
+const allLessonsRoute = createRoute({
+  method: 'get',
+  path: '/lessons',
+  tags: ['Words'],
+  summary: 'All lessons',
+  description: "Every lesson in the store's order, read page by page from Supabase. Read-only: the bot's lesson list keeps its position.",
+  security: [{ Bearer: [] }],
+  responses: {
+    200: okResponse(allLessonsSchema, 'Every lesson; `lessons` is empty when there are none.'),
+    401: unauthorizedResponse,
+    502: supabaseErrorResponse
+  }
+})
+
 const exampleRoute = createRoute({
   method: 'post',
   path: '/words/example',
@@ -80,6 +118,8 @@ const exampleRoute = createRoute({
 })
 
 export const wordsRoute = new OpenAPIHono<AppEnv>({ defaultHook: validationHook })
+  .openapi(sendRoute, async (c) => ok(c, await sendNextWord(c.var.bot, c.env.TELEGRAM_CHAT_ID), 200))
+  .openapi(allLessonsRoute, async (c) => ok(c, await getAllLessons(c.var.bot.vocab), 200))
   .openapi(nextRoute, async (c) => {
     const { vocab, state, examples } = c.var.bot
     const card = await nextWordCard(vocab, state, examples, c.env.TELEGRAM_CHAT_ID)

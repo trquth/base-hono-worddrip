@@ -87,3 +87,13 @@ export const wordExampleBodySchema = z
   .openapi('WordExampleBody')
 
 export const wordExampleResultSchema = z.object({ word: z.string(), example: exampleSchema }).openapi('WordExampleResult')
+
+export const allLessonsSchema = z.object({ total: z.number(), lessons: z.array(lessonSchema) }).openapi('AllLessons')
+
+export const sentWordSchema = z
+  .discriminatedUnion('status', [
+    z.object({ status: z.literal('sent'), word: z.string() }),
+    z.object({ status: z.literal('done'), total: z.number() }),
+    z.object({ status: z.literal('no-lesson') })
+  ])
+  .openapi('SentWord')

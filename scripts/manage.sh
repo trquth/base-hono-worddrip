@@ -175,6 +175,10 @@ a_release() {
   ask_release v
   run bash scripts/release.sh "$v"
 }
+a_gas_push() {
+  header "Push the Apps Script (runs the GitHub workflow gas.yml on main)"
+  run bash scripts/push-gas.sh --watch
+}
 
 # ---- menu --------------------------------------------------------------------------------------
 
@@ -192,6 +196,7 @@ build|a_build|🏗  Build|🧰 Quality
 install|a_install|📦 Install dependencies|🧰 Quality
 release-dry|a_release_dry|🎭 Rehearse a release (dry run)|🏷  Release
 release|a_release|🚢 Release + deploy to production|🏷  Release
+gas|a_gas_push|📤 Push the Apps Script (gas/)|🏷  Release
 "
 
 items() { printf '%s\n' "$ITEMS" | grep -v '^$'; }
