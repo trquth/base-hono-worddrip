@@ -9,8 +9,11 @@ function supabaseError() {
   return err(502, ErrorCode.SUPABASE_ERROR, ERROR_MESSAGE)
 }
 
-/** Base URL of the project without a trailing slash. */
-const base = (url: string) => url.replace(/\/+$/, '')
+/**
+ * Base URL of the project (`https://<ref>.supabase.co`), with no trailing slash. A URL ending in `/rest/v1` (the REST
+ * endpoint, as the GAS project stored it) gives the same base, so both forms work for the data and the pictures.
+ */
+const base = (url: string) => url.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '')
 
 /** Calls a Postgres function through PostgREST (`POST /rest/v1/rpc/<name>`). Any failure is a fixed 502 `SUPABASE_ERROR`. */
 export async function rpc<T>(creds: SupabaseCredentials, name: string, args: Record<string, unknown>): Promise<T> {

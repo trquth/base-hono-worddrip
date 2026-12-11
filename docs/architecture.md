@@ -37,7 +37,7 @@ This is the repository-service pattern: routes are thin, **services hold the rul
 | `src/app.ts` | `createApp(deps?)` | Injects `c.var.bot` (`BotDeps`: `chat`, `vocab`, `state`, `examples`), mounts the routes and the two auth middlewares. |
 | `src/routes/` | `x.route.ts` (`health`, `telegram-webhook`, `telegram-admin`, `words`) | `OpenAPIHono<AppEnv>` sub-apps built with `createRoute`. Thin: validate, call a service or a `lib/` function, return `ok(...)`. |
 | `src/repositories/` | `x.repository.ts` | One abstract class per port plus its implementation(s). No business rules; they throw `AppError` for failures. |
-| `src/services/` | `x.service.ts` | Rules: `lesson.service.ts` and `word.service.ts` (paging and selection, state per chat), `telegram-template.service.ts` (messages and keyboards), `telegram-bot.service.ts` (`handleUpdate`, the dispatcher); `word.service.ts` also builds the words API data (`nextWordCard`, `getLessonWords`, `wordCard`). Plain functions that take the abstract repositories as arguments; they never read `c`, `env` or `lib/*`. |
+| `src/services/` | `x.service.ts` | Rules: `lesson.service.ts` and `word.service.ts` (paging and selection, state per chat), `telegram-template.service.ts` (messages and keyboards), `telegram-bot.service.ts` (`handleUpdate`, the dispatcher); `word.service.ts` also builds the words API data (`nextWordCard`, `getLessonWords`, `wordCard`); `health.service.ts` (`checkVocabulary`, the Supabase check). Plain functions that take the abstract repositories as arguments; they never read `c`, `env` or `lib/*`. |
 | `src/lib/` | `telegram.ts`, `buzz.ts`, `supabase.ts`, `gemini.ts` | External clients, built on `httpRequest`, no Hono imports. Failures are fixed-message 502s (`TELEGRAM_ERROR`, `SUPABASE_ERROR`, `GEMINI_ERROR`) that never contain the bot token, URL or key. |
 | `src/models/` | `vocabulary.ts` | Plain types: `LessonModel`, `WordModel`, paging and keyboard types. |
 | `src/constants/` | `telegram-keys.ts` | Button `callback_data` keys, page sizes. |
@@ -87,6 +87,7 @@ KV is eventually consistent across locations; for a single-user bot that is fine
 | Method and path | Auth | Notes |
 |---|---|---|
 | GET `/`, GET `/health` | public | `{ status: "ok", version }` |
+| GET `/health/supabase` | bearer `API_KEY` | reads the first lesson, its first word and that word's picture, as the bot does (`checkVocabulary`): `{ status: "ok" \| "empty", lessonPages, sample: { lessonId, lessonTitle, word, pictureFound } \| null, durationMs }`. A failed read is 502 `SUPABASE_ERROR`; a missing picture is only `pictureFound: false`; the picture URL is never returned (it holds `SUPABASE_URL`) |
 | POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` = `TELEGRAM_WEBHOOK_SECRET` | a Telegram `Update`; answers `{ handled }` |
 | POST `/telegram/webhook/set` | bearer `API_KEY` | body `{ url? }` (https); default is this Worker's `/telegram/webhook`; calls `setWebhook` with the secret token and `allowed_updates: [message, callback_query]`; answers `{ url }` |
 | GET `/telegram/webhook/info` | bearer `API_KEY` | `{ url, pendingUpdateCount, lastErrorMessage }` from `getWebhookInfo` |
@@ -96,6 +97,6 @@ KV is eventually consistent across locations; for a single-user bot that is fine
 
 ## Auth
 
-- The webhook is protected by Telegram's secret-token header; the admin routes (`/telegram/webhook/set`, `/info`, `/words/*`, `/lessons/*`) by the bearer key. They are separate secrets and neither opens the other's routes. Both compare in constant time (`safeEqual`, SHA-256 of both sides), give one identical 401 for every failure, run before body validation, and fail closed when the secret is unset or empty.
+- The webhook is protected by Telegram's secret-token header; the admin routes (`/telegram/webhook/set`, `/info`, `/words/*`, `/lessons/*`, `/health/supabase`) by the bearer key. They are separate secrets and neither opens the other's routes. Both compare in constant time (`safeEqual`, SHA-256 of both sides), give one identical 401 for every failure, run before body validation, and fail closed when the secret is unset or empty.
 - Protected paths are listed explicitly in `src/app.ts` so unknown paths still answer 404.
 - `TELEGRAM_BOT_TOKEN`, `NOTIFY_API_KEY`, `SUPABASE_API_KEY`, `GEMINI_API_KEY` and the secrets above are server-side bindings; no value appears in a response, log or error.

@@ -48,6 +48,7 @@ The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 | Method and path | Auth | Purpose |
 |---|---|---|
 | GET `/`, `/health` | public | liveness and version |
+| GET `/health/supabase` | bearer `API_KEY` | checks the Supabase connection: reads a lesson, a word and its picture |
 | POST `/telegram/webhook` | `X-Telegram-Bot-Api-Secret-Token` | Telegram updates |
 | POST `/telegram/webhook/set` | bearer `API_KEY` | register the webhook (body `{ "url"?: "https://..." }`, default this Worker) |
 | GET `/telegram/webhook/info` | bearer `API_KEY` | webhook state and last error |

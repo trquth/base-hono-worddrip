@@ -12,7 +12,7 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `TELEGRAM_WEBHOOK_SECRET` | `bindings.secret()` | 1-256 chars of `A-Za-z0-9_-`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token`. `pnpm generate:key` makes a suitable one |
 | `NOTIFY_API_KEY` | `bindings.secret()` | base-hono-buzz's `NOTIFY_API_KEY`: every message is sent through buzz's `POST /notify/telegram/messages`, so without it nothing is sent (503 `NOT_CONFIGURED`, logged). Buzz must be deployed with that route |
 | `BUZZ_URL` | `bindings.text('https://buzz.tranquthien.workers.dev')` | the buzz notifier; not a secret. Change it in `cloudflare.config.ts` (`.env` sets only the local value). Calling another Worker on the same `workers.dev` zone needs the compatibility flag `global_fetch_strictly_public`, which `cloudflare.config.ts` sets |
-| `SUPABASE_URL` | `bindings.secret()` | project URL, `https://<ref>.supabase.co` |
+| `SUPABASE_URL` | `bindings.secret()` | project URL, `https://<ref>.supabase.co`; the REST URL `https://<ref>.supabase.co/rest/v1` (as the GAS project stored it) works too |
 | `SUPABASE_API_KEY` | `bindings.secret()` | the project's anon key (the RPC functions and the public image bucket are readable with it) |
 | `GEMINI_API_KEY` | `bindings.secret()` | free key from Google AI Studio (https://aistudio.google.com/apikey) for the AI example on each word card; `disabled` turns it off (a required binding, so set it either way) |
 | `GEMINI_MODEL` | `bindings.text('gemini-3.5-flash-lite')` | the Gemini model; not a secret. Change the default in `cloudflare.config.ts`, or override it locally in `.env` |
@@ -31,7 +31,11 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
    curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $API_KEY"
    curl https://<worker-url>/telegram/webhook/info -H "Authorization: Bearer $API_KEY"   # pendingUpdateCount, lastErrorMessage
    ```
-4. Send `/all_lessons` to the bot.
+4. Check that the Worker can read Supabase:
+   ```bash
+   curl https://<worker-url>/health/supabase -H "Authorization: Bearer $API_KEY"   # status ok, a sample lesson and word; 502 SUPABASE_ERROR if the URL or key is wrong
+   ```
+5. Send `/all_lessons` to the bot.
 
 ## Deploy with GitHub Actions
 

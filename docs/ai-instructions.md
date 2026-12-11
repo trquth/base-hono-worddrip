@@ -6,7 +6,7 @@
 - Do not create Cloudflare resources (KV, D1, R2) or set IDs unless asked. Do not start `pnpm start:dev` to verify work; use `app.request` in tests.
 - Follow the repository-service pattern ([architecture.md](architecture.md)). A new repository method is implemented in both the real class (`SupabaseVocabularyRepository`, `TelegramChatRepository`, `KvStateRepository`, `GeminiExampleRepository`) and the in-memory fake (`src/common/testing/fakes.ts`).
 - The bot serves only `TELEGRAM_CHAT_ID`; never reply to, or act for, any other chat id, and never let a request choose the chat or bot. `POST /telegram/webhook` always answers 200 once authenticated (Telegram redelivers on any other status).
-- Two separate secrets guard the routes: `TELEGRAM_WEBHOOK_SECRET` (webhook) and `API_KEY` (`/telegram/webhook/*`, `/words/*`, `/lessons/*`). Do not add public routes besides health.
+- Two separate secrets guard the routes: `TELEGRAM_WEBHOOK_SECRET` (webhook) and `API_KEY` (`/telegram/webhook/*`, `/words/*`, `/lessons/*`, `/health/supabase`). Do not add public routes besides `/` and `/health`; a health check that touches a store or secret (`/health/supabase`) takes the key.
 - Gemini output is untrusted text: check its shape with zod, escape it like any dynamic value, and never let a Gemini failure stop a word card. The Gemini key goes only in the `x-goog-api-key` header, never in a URL.
 - Bot messages are MarkdownV2: escape every dynamic value with `escapeMarkdownV2`; the only markup is what `telegram-template.service.ts` writes itself.
 - Every new failure case gets an `ErrorCode` and a test. A bug fix comes with a test that fails without the fix.

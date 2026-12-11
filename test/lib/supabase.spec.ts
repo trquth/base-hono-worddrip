@@ -30,6 +30,21 @@ describe('supabase client', () => {
     )
   })
 
+  it.each([
+    'https://proj.supabase.co',
+    'https://proj.supabase.co/',
+    'https://proj.supabase.co/rest/v1',
+    'https://proj.supabase.co/rest/v1/'
+  ])('accepts the project URL with or without /rest/v1 (%s)', async (url) => {
+    const f = vi.fn(async () => new Response('[]'))
+    vi.stubGlobal('fetch', f)
+    await rpc({ ...creds, url }, 'get_x', {})
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe('https://proj.supabase.co/rest/v1/rpc/get_x')
+    expect(wordImageUrl({ ...creds, url }, 'schools', 'a.png')).toBe(
+      'https://proj.supabase.co/storage/v1/object/public/mc2-1000-basic-words-images/schools__a.png'
+    )
+  })
+
   it('urlExists is true only for a 200 and never throws', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })))
     expect(await urlExists('https://x')).toBe(true)

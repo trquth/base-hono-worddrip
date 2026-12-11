@@ -50,6 +50,8 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
     await next()
   })
 
+  // Only this health check reads Supabase, so only it needs the key; / and /health stay public.
+  app.use('/health/supabase', authMiddleware)
   app.route('/', healthRoute)
 
   // Protected routes are listed explicitly, so health stays public and unknown paths still answer 404.
