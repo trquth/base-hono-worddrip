@@ -1,4 +1,4 @@
-import type { LessonModel, WordExample, WordModel } from '../../models/vocabulary.ts'
+import type { ExampleInput, LessonModel, WordExample, WordModel } from '../../models/vocabulary.ts'
 import { ExampleRepository } from '../../repositories/example.repository.ts'
 import { ChatRepository, type ChatMessageOptions } from '../../repositories/chat.repository.ts'
 import { StateRepository } from '../../repositories/state.repository.ts'
@@ -77,9 +77,12 @@ export class InMemoryExampleRepository extends ExampleRepository {
   example: WordExample | null = null
   failWith: Error | null = null
   readonly asked: string[] = []
+  /** Every input as given, for checking what reached the writer. */
+  readonly inputs: ExampleInput[] = []
 
-  async generate(word: WordModel): Promise<WordExample | null> {
+  async generate(word: ExampleInput): Promise<WordExample | null> {
     this.asked.push(word.enWord)
+    this.inputs.push({ enWord: word.enWord, meaning: word.meaning, enPosition: word.enPosition })
     if (this.failWith) throw this.failWith
     return this.example
   }

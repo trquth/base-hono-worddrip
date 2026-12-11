@@ -1,5 +1,5 @@
 import { generateExample, type GeminiCredentials } from '../lib/gemini.ts'
-import type { WordExample, WordModel } from '../models/vocabulary.ts'
+import type { ExampleInput, WordExample } from '../models/vocabulary.ts'
 import { ExampleRepository } from './example.repository.ts'
 
 /** A key that is empty or `disabled` turns Gemini off: nothing is sent. */
@@ -10,7 +10,7 @@ export class GeminiExampleRepository extends ExampleRepository {
     super()
   }
 
-  async generate(word: WordModel): Promise<WordExample | null> {
+  async generate(word: ExampleInput): Promise<WordExample | null> {
     if (!isSet(this.creds.apiKey)) return null
     return generateExample(this.creds, word)
   }

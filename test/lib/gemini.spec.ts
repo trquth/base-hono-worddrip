@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { generateExample } from '../../src/lib/gemini.ts'
+import { examplePrompt, generateExample } from '../../src/lib/gemini.ts'
 import { GeminiExampleRepository } from '../../src/repositories/gemini-example.repository.ts'
 import { word } from '../helpers.ts'
 
@@ -11,6 +11,25 @@ const ok = () => answer(JSON.stringify({ en: '  I read a sentence.  ', vi: 'Tôi
 afterEach(() => vi.unstubAllGlobals())
 
 describe('gemini client', () => {
+  it('examplePrompt names the meaning and part of speech only when given', () => {
+    expect(examplePrompt({ enWord: 'bank', meaning: 'ngân hàng', enPosition: 'noun' })).toContain(
+      'uses the noun "bank" with the meaning "ngân hàng".'
+    )
+    const bare = examplePrompt({ enWord: 'bank', meaning: '', enPosition: '' })
+    expect(bare).toContain('uses the word "bank".')
+    expect(bare).not.toContain('meaning')
+  })
+
+  it('examplePrompt asks for a beginner sentence about communication or work, with a fallback', () => {
+    const prompt = examplePrompt({ enWord: 'meeting', meaning: '', enPosition: 'noun' })
+    expect(prompt).toContain('beginner learner (CEFR A1-A2)')
+    expect(prompt).toContain('everyday communication')
+    expect(prompt).toContain('at work')
+    expect(prompt).toContain('does not fit those topics naturally')
+    expect(prompt).toContain('Vietnamese')
+    expect(prompt).toContain('{"en": "...", "vi": "..."}')
+  })
+
   it('posts the prompt to the model with the key in a header and returns the trimmed example', async () => {
     const f = vi.fn(async () => ok())
     vi.stubGlobal('fetch', f)

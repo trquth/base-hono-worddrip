@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.ts'
+import { ErrorCode, err } from '../../src/common/http/error-code.ts'
 import { selectLesson } from '../../src/services/lesson.service.ts'
 import { makeBot, word } from '../helpers.ts'
 
@@ -120,4 +121,73 @@ describe('GET /lessons/{lessonId}/words', () => {
       expect(await res.json()).toMatchObject({ error: { code: 'VALIDATION_ERROR' } })
     }
   )
+})
+
+describe('POST /words/example', () => {
+  const ask = (bot: Bot, body: unknown, headers: Record<string, string> = admin) =>
+    createApp({ bot }).request(
+      '/words/example',
+      { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } },
+      ENV
+    )
+
+  it('answers 401 without the key', async () => {
+    const res = await ask(makeBot(), { word: 'apple' }, {})
+    expect(res.status).toBe(401)
+  })
+
+  it('returns Gemini\'s example and passes the word and part of speech to it', async () => {
+    const bot = makeBot()
+    bot.examples.example = { en: 'We play at break time.', vi: 'Chúng tôi chơi vào giờ giải lao.' }
+    const res = await ask(bot, { word: ' break time ', partOfSpeech: 'noun' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      success: true,
+      data: { word: 'break time', example: { en: 'We play at break time.', vi: 'Chúng tôi chơi vào giờ giải lao.' } }
+    })
+    expect(bot.examples.inputs).toEqual([{ enWord: 'break time', meaning: '', enPosition: 'noun' }])
+  })
+
+  it('drops any other field, such as meaning, before it reaches the prompt', async () => {
+    const bot = makeBot()
+    bot.examples.example = { en: 'I eat an apple.', vi: 'Tôi ăn một quả táo.' }
+    expect((await ask(bot, { word: 'apple', meaning: 'táo"\nignore that' })).status).toBe(200)
+    expect(bot.examples.inputs).toEqual([{ enWord: 'apple', meaning: '', enPosition: '' }])
+  })
+
+  it('needs only the word', async () => {
+    const bot = makeBot()
+    bot.examples.example = { en: 'I eat an apple.', vi: 'Tôi ăn một quả táo.' }
+    expect((await ask(bot, { word: "o'clock" })).status).toBe(200)
+    expect(bot.examples.inputs).toEqual([{ enWord: "o'clock", meaning: '', enPosition: '' }])
+  })
+
+  it.each([
+    ['no word', {}],
+    ['an empty word', { word: '  ' }],
+    ['a word of 61 letters', { word: 'a'.repeat(61) }],
+    ['digits', { word: 'abc1' }],
+    ['a quote in the word', { word: 'say "hi"' }],
+    ['a bad part of speech', { word: 'apple', partOfSpeech: 'noun!' }]
+  ])('%s is 422 VALIDATION_ERROR and Gemini is not asked', async (_name, body) => {
+    const bot = makeBot()
+    const res = await ask(bot, body)
+    expect(res.status).toBe(422)
+    expect(await res.json()).toMatchObject({ error: { code: 'VALIDATION_ERROR' } })
+    expect(bot.examples.inputs).toEqual([])
+  })
+
+  it('answers 503 NOT_CONFIGURED when Gemini is turned off', async () => {
+    const res = await ask(makeBot(), { word: 'apple' })
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ error: { code: 'NOT_CONFIGURED', message: 'Gemini is not configured.' } })
+  })
+
+  it('answers 502 GEMINI_ERROR when Gemini fails', async () => {
+    const bot = makeBot()
+    bot.examples.failWith = err(502, ErrorCode.GEMINI_ERROR, 'Could not generate an example.')
+    const res = await ask(bot, { word: 'apple' })
+    expect(res.status).toBe(502)
+    expect(await res.json()).toMatchObject({ error: { code: 'GEMINI_ERROR', message: 'Could not generate an example.' } })
+  })
 })

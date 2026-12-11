@@ -39,3 +39,4 @@ export const telegramErrorResponse = errorResponse('Telegram rejected or could n
 export const notConfiguredResponse = errorResponse('A required server binding is not set (`NOT_CONFIGURED`).')
 export const notFoundResponse = errorResponse('The resource does not exist (`NOT_FOUND`).')
 export const supabaseErrorResponse = errorResponse('The vocabulary store failed (`SUPABASE_ERROR`).')
+export const geminiErrorResponse = errorResponse('Gemini could not write the example (`GEMINI_ERROR`).')

@@ -60,7 +60,9 @@ Every message and word card is sent through the buzz notifier (base-hono-buzz, `
 
 ## AI examples
 
-Each word card asks Gemini (`POST generativelanguage.googleapis.com/v1beta/models/<GEMINI_MODEL>:generateContent`, key in the `x-goog-api-key` header, 8 s timeout, JSON response schema `{ en, vi }`) for one short beginner sentence using the word, and its Vietnamese translation. The call runs in parallel with the picture check. It is never required: a key that is empty or `disabled` sends nothing, and any failure (rate limit, timeout, unusable answer) is logged as `GEMINI_ERROR` only and the card is sent as before. Nothing is cached, so the free tier's daily limit is roughly the number of cards a day.
+Each word card asks Gemini (`POST generativelanguage.googleapis.com/v1beta/models/<GEMINI_MODEL>:generateContent`, key in the `x-goog-api-key` header, 8 s timeout, JSON response schema `{ en, vi }`) for one short beginner (CEFR A1-A2) sentence using the word, set in everyday communication or at work (a simple everyday situation when the word does not fit those; the topics are `EXAMPLE_TOPICS` in `src/lib/gemini.ts`), and its Vietnamese translation. The call runs in parallel with the picture check. It is never required: a key that is empty or `disabled` sends nothing, and any failure (rate limit, timeout, unusable answer) is logged as `GEMINI_ERROR` only and the card is sent as before. Nothing is cached, so the free tier's daily limit is roughly the number of cards a day (plus calls to `POST /words/example`).
+
+`POST /words/example` uses the same client for any word sent in its body. There the example is the whole answer, so a failure is reported (502 `GEMINI_ERROR`, or 503 `NOT_CONFIGURED` when Gemini is off) instead of being swallowed. Both body fields go into the prompt, so the schema allows only letters, spaces, `'` and `-`; any other field is dropped.
 
 ## Bot state
 
@@ -93,6 +95,7 @@ KV is eventually consistent across locations; for a single-user bot that is fine
 | GET `/telegram/webhook/info` | bearer `API_KEY` | `{ url, pendingUpdateCount, lastErrorMessage }` from `getWebhookInfo` |
 | POST `/words/next` | bearer `API_KEY` | the next word of `TELEGRAM_CHAT_ID`'s selected lesson as data (`nextWordCard`): `{ status: "word", lesson, word, pictureUrl, example }`, `{ status: "done", lesson, total }` or `{ status: "no-lesson" }`. Saves progress exactly like the Next Word button; sends nothing to Telegram; `example` is null when Gemini is off or fails |
 | GET `/lessons/{lessonId}/words` | bearer `API_KEY` | query `page` (default 1), `pageSize` (1-20, default 10); `{ lesson, currentPage, totalPages, words: [{ ...word, pictureUrl }] }` (`getLessonWords`). Read-only (no progress, no Gemini). Unknown lesson 404 `NOT_FOUND` "Lesson not found."; bad id or query 422 |
+| POST `/words/example` | bearer `API_KEY` | body `{ word, partOfSpeech? }` (word: 1-60 letters, spaces, `'`, `-`; partOfSpeech: 1-20 letters or spaces; other fields are dropped); asks Gemini for one example of any word (`generateWordExample`) and answers `{ word, example: { en, vi } }`. Gemini failing is 502 `GEMINI_ERROR`; Gemini off is 503 `NOT_CONFIGURED` "Gemini is not configured."; a bad body is 422 |
 | GET `/docs`, `/docs-json` | off unless `SWAGGER_ENABLED=true`, then Basic auth (none on localhost) | Swagger UI and the OpenAPI 3.1 document |
 
 ## Auth

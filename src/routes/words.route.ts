@@ -3,6 +3,8 @@ import type { AppEnv } from '../app.ts'
 import { ok } from '../common/http/envelope.ts'
 import { ErrorCode, err } from '../common/http/error-code.ts'
 import {
+  geminiErrorResponse,
+  notConfiguredResponse,
   notFoundResponse,
   okResponse,
   supabaseErrorResponse,
@@ -15,9 +17,11 @@ import {
   lessonWordsParamsSchema,
   lessonWordsQuerySchema,
   lessonWordsSchema,
-  nextWordResultSchema
+  nextWordResultSchema,
+  wordExampleBodySchema,
+  wordExampleResultSchema
 } from '../schemas/word.schema.ts'
-import { getLessonWords, nextWordCard } from '../services/word.service.ts'
+import { generateWordExample, getLessonWords, nextWordCard } from '../services/word.service.ts'
 
 /** Only the documented lesson fields; the store may add paging fields. */
 const toLesson = ({ id, title, viTitle, sort, totalWord }: LessonModel) => ({ id, title, viTitle, sort, totalWord })
@@ -56,6 +60,25 @@ const lessonWordsRoute = createRoute({
   }
 })
 
+const exampleRoute = createRoute({
+  method: 'post',
+  path: '/words/example',
+  tags: ['Words'],
+  summary: 'Ask Gemini for an example sentence',
+  description:
+    'One short beginner sentence that uses the word, with its Vietnamese translation, written by Gemini. Send a word ' +
+    '(it need not be in a lesson), optionally with its part of speech. A Gemini failure is 502 `GEMINI_ERROR`; Gemini turned off is 503 `NOT_CONFIGURED`.',
+  security: [{ Bearer: [] }],
+  request: { body: { required: true, content: { 'application/json': { schema: wordExampleBodySchema } } } },
+  responses: {
+    200: okResponse(wordExampleResultSchema, 'The example.'),
+    401: unauthorizedResponse,
+    422: validationResponse,
+    502: geminiErrorResponse,
+    503: notConfiguredResponse
+  }
+})
+
 export const wordsRoute = new OpenAPIHono<AppEnv>({ defaultHook: validationHook })
   .openapi(nextRoute, async (c) => {
     const { vocab, state, examples } = c.var.bot
@@ -68,4 +91,9 @@ export const wordsRoute = new OpenAPIHono<AppEnv>({ defaultHook: validationHook 
     const result = await getLessonWords(c.var.bot.vocab, lessonId, page, pageSize)
     if (!result) throw err(404, ErrorCode.NOT_FOUND, 'Lesson not found.')
     return ok(c, { ...result, lesson: toLesson(result.lesson) }, 200)
+  })
+  .openapi(exampleRoute, async (c) => {
+    const { word, partOfSpeech } = c.req.valid('json')
+    const result = await generateWordExample(c.var.bot.examples, { enWord: word, meaning: '', enPosition: partOfSpeech ?? '' })
+    return ok(c, result, 200)
   })

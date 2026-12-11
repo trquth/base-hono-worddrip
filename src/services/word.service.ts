@@ -1,6 +1,6 @@
-import { AppError } from '../common/http/error-code.ts'
+import { AppError, ErrorCode, err } from '../common/http/error-code.ts'
 import { WORD_PAGE_SIZE } from '../constants/telegram-keys.ts'
-import type { LessonModel, WordExample, WordModel, WordProgressState } from '../models/vocabulary.ts'
+import type { ExampleInput, LessonModel, WordExample, WordModel, WordProgressState } from '../models/vocabulary.ts'
 import type { ExampleRepository } from '../repositories/example.repository.ts'
 import type { StateRepository } from '../repositories/state.repository.ts'
 import type { VocabularyRepository } from '../repositories/vocabulary.repository.ts'
@@ -139,4 +139,17 @@ export async function nextWordCard(
   if (!lesson) return { status: 'no-lesson' }
   const { totalPages: _totalPages, ...word } = result.word
   return { status: 'word', lesson, word, ...(await wordCard(vocab, examples, result.word)) }
+}
+
+/**
+ * An AI example for any word. Unlike the word card, the example is the whole point here, so a failure is not
+ * swallowed: Gemini's 502 `GEMINI_ERROR` passes through, and a writer that is turned off is 503 `NOT_CONFIGURED`.
+ */
+export async function generateWordExample(
+  examples: ExampleRepository,
+  input: ExampleInput
+): Promise<{ word: string; example: WordExample }> {
+  const example = await examples.generate(input)
+  if (!example) throw err(503, ErrorCode.NOT_CONFIGURED, 'Gemini is not configured.')
+  return { word: input.enWord, example }
 }

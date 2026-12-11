@@ -1,7 +1,7 @@
 import { z } from '@hono/zod-openapi'
 import { ErrorCode, err } from '../common/http/error-code.ts'
 import { httpRequest } from '../common/http/http-client.ts'
-import type { WordExample, WordModel } from '../models/vocabulary.ts'
+import type { ExampleInput, WordExample } from '../models/vocabulary.ts'
 
 export type GeminiCredentials = { apiKey: string; model: string }
 
@@ -16,10 +16,18 @@ const exampleSchema = z.object({
   vi: z.string().trim().min(1).max(300)
 })
 
-export function examplePrompt(word: WordModel): string {
+/** Where the example sentences take place: change these lines to steer every example (card and API). */
+export const EXAMPLE_TOPICS =
+  'Set the sentence in everyday communication (talking, asking, messaging, phone calls) or at work (office, ' +
+  'colleagues, meetings, emails). Use common words and the present simple or present continuous tense where possible. ' +
+  'If the word does not fit those topics naturally, use a simple everyday situation instead.'
+
+export function examplePrompt(word: ExampleInput): string {
+  const meaning = word.meaning.trim() ? ` with the meaning "${word.meaning.trim()}"` : ''
   return (
-    `Write one short, simple English sentence (15 words or fewer) for a beginner learner that uses the ` +
-    `${word.enPosition || 'word'} "${word.enWord}" with the meaning "${word.meaning}". ` +
+    `Write one short, simple English sentence (15 words or fewer) for a beginner learner (CEFR A1-A2) that uses the ` +
+    `${word.enPosition.trim() || 'word'} "${word.enWord.trim()}"${meaning}. ` +
+    `${EXAMPLE_TOPICS} ` +
     'Then translate that sentence into natural Vietnamese. Answer as JSON: {"en": "...", "vi": "..."}.'
   )
 }
@@ -28,7 +36,7 @@ export function examplePrompt(word: WordModel): string {
  * Asks Gemini for one example sentence and its Vietnamese translation. The key goes only in a header and the URL
  * never leaves this function: every failure is the same fixed 502 `GEMINI_ERROR`.
  */
-export async function generateExample(creds: GeminiCredentials, word: WordModel): Promise<WordExample> {
+export async function generateExample(creds: GeminiCredentials, word: ExampleInput): Promise<WordExample> {
   try {
     const res = await httpRequest<GenerateContentResponse>(`${BASE_URL}/${encodeURIComponent(creds.model)}:generateContent`, {
       method: 'POST',

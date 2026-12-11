@@ -68,3 +68,22 @@ export const lessonWordsSchema = z
     words: z.array(z.object({ ...wordFields, pictureUrl: z.string().nullable() }))
   })
   .openapi('LessonWords')
+
+/** Both fields go into the Gemini prompt, so each one is narrow. Other fields are dropped. */
+export const wordExampleBodySchema = z
+  .object({
+    word: z
+      .string('Must be a string.')
+      .trim()
+      .regex(/^[A-Za-z][A-Za-z' -]{0,59}$/, "Must be 1-60 letters, spaces, ' or -.")
+      .openapi({ example: 'break time' }),
+    partOfSpeech: z
+      .string('Must be a string.')
+      .trim()
+      .regex(/^[A-Za-z ]{1,20}$/, 'Must be 1-20 letters or spaces.')
+      .optional()
+      .openapi({ example: 'noun', description: 'Optional; helps Gemini use the word the right way.' })
+  })
+  .openapi('WordExampleBody')
+
+export const wordExampleResultSchema = z.object({ word: z.string(), example: exampleSchema }).openapi('WordExampleResult')

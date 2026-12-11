@@ -1,0 +1,33 @@
+# Spec Delta
+
+## Purpose
+
+Make the AI example a beginner sentence about communication or work.
+
+## MODIFIED Requirements
+
+### Requirement: AI example on the word card
+
+The system SHALL ask Gemini for one short English example sentence that uses the word, written for a beginner (CEFR A1-A2) and set in everyday communication or at work (or a simple everyday situation when the word does not fit those topics), and its Vietnamese translation, each time it sends a word card, and SHALL add them to the card under the stored example.
+
+#### Scenario: Card with an AI example
+
+- **WHEN** `POST /telegram/webhook` receives the button `next_word` (or `start_learning`) from the configured chat and Gemini answers `{"en":"The students sit in the sentence class.","vi":"..."}`
+- **THEN** the webhook answers 200 with `{ handled: true }`
+- **AND** the word card ends with the line `🤖 AI: ` followed by the sentence with the word in bold capitals, and the line `🇻🇳 ` followed by the translation, both escaped for MarkdownV2
+
+#### Scenario: Gemini fails
+
+- **WHEN** a word card is sent and the Gemini call fails (non-2xx, 429, timeout, or an answer without a non-empty `en` and `vi` of at most 300 characters)
+- **THEN** the card is sent with its picture and buttons exactly as without the feature
+- **AND** the failure is logged with the code `GEMINI_ERROR` only, never the key or the URL
+
+#### Scenario: Gemini turned off
+
+- **WHEN** `GEMINI_API_KEY` is empty or `disabled`
+- **THEN** no request is sent to Gemini and the card is sent without the AI lines
+
+#### Scenario: Prompt topic and level
+
+- **WHEN** Gemini is asked for an example
+- **THEN** the prompt asks for a beginner (CEFR A1-A2) sentence set in everyday communication or at work, with a simple everyday situation as the fallback

@@ -4,7 +4,7 @@ A Telegram bot for learning the "1000 basic words" vocabulary, running on **Clou
 
 ## ✨ Features
 
-- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted, plus a fresh example and its Vietnamese translation written by Gemini) and **Next Word**. Shown words are remembered per lesson, so no word repeats; a finished lesson offers **Review again**.
+- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted, plus a fresh beginner example about communication or work and its Vietnamese translation, written by Gemini) and **Next Word**. Shown words are remembered per lesson, so no word repeats; a finished lesson offers **Review again**.
 - Lessons and words come from Supabase; each chat's position is kept in Workers KV.
 - Only the chat in `TELEGRAM_CHAT_ID` is served; the webhook only accepts Telegram's secret-token header.
 - Admin endpoints to set and check the Telegram webhook (replacing `?method=setWebhook` / `checkWebhook` of the GAS web app).
@@ -54,6 +54,7 @@ The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 | GET `/telegram/webhook/info` | bearer `API_KEY` | webhook state and last error |
 | POST `/words/next` | bearer `API_KEY` | next word of the chat's selected lesson (picture URL, AI example); saves progress like Next Word |
 | GET `/lessons/{lessonId}/words` | bearer `API_KEY` | one page of a lesson's words (`?page=1&pageSize=10`, max 20), read-only |
+| POST `/words/example` | bearer `API_KEY` | Gemini example sentence and Vietnamese translation for any word (body `{ "word", "partOfSpeech"? }`) |
 | GET `/docs`, `/docs-json` | Basic auth, if enabled | OpenAPI / Swagger UI |
 
 Responses use the envelope `{ success, data, message, timestamp }` or `{ success: false, error: { code, message }, timestamp }`; details in [docs/architecture.md](docs/architecture.md).
