@@ -20,8 +20,12 @@ export const vocabularyCheckSchema = z
 export const geminiCheckSchema = z
   .object({
     status: z.literal('connected'),
-    model: z.string().openapi({ description: 'GEMINI_MODEL, which Gemini found.', example: 'gemini-3.5-flash-lite' }),
+    model: z.string().openapi({ description: 'The model the next example tries first, which Gemini found.', example: 'gemini-3.5-flash-lite' }),
     displayName: z.string().nullable().openapi({ description: "The model's name as Gemini shows it." }),
+    candidates: z
+      .array(z.string())
+      .openapi({ description: 'The models tried in turn: stable Flash-Lite, then Flash, newest first, then GEMINI_MODEL.', example: ['gemini-3.5-flash-lite', 'gemini-3-flash-lite', 'gemini-3.5-flash'] }),
+    discoveredAt: z.string().nullable().openapi({ description: 'When the model list was read from Gemini; null when it could not be.' }),
     durationMs: z.number().openapi({ example: 180 })
   })
   .openapi('GeminiCheck')

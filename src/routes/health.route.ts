@@ -43,8 +43,9 @@ const geminiRoute = createRoute({
   tags: ['Health'],
   summary: 'Check the Gemini connection',
   description:
-    'Looks up `GEMINI_MODEL` with `GEMINI_API_KEY` (no example is generated, so no generation quota is spent) and ' +
-    'answers `status: "connected"`. When it fails it answers 503 `GEMINI_ERROR` with `status: "error"`, the `reason` ' +
+    'Picks the model the next example would try first (the newest stable Flash-Lite, then Flash, from Gemini\'s model ' +
+    'list, read once a day; `GEMINI_MODEL` as the fallback), looks it up with `GEMINI_API_KEY` (no example is generated, ' +
+    'so no generation quota is spent) and answers `status: "connected"` with the model and the ranked `candidates`. When it fails it answers 503 `GEMINI_ERROR` with `status: "error"`, the `reason` ' +
     '(`unauthorized`, `model_not_found`, `rate_limited`, `timeout`, `unreachable`, `invalid_response`, `http_error`), ' +
     'a `hint`, and `upstreamStatus` / `upstreamCode` when Google answered; 503 `NOT_CONFIGURED` when the key is empty ' +
     'or `disabled`. The key and URL never appear.',

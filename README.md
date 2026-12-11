@@ -37,7 +37,7 @@ curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer
 | `BUZZ_URL` | text binding, default `https://buzz.tranquthien.workers.dev`; override it in `.env` |
 | `SUPABASE_URL`, `SUPABASE_API_KEY` | vocabulary store (URL and anon key) |
 | `GEMINI_API_KEY` | free Google AI Studio key for the AI example on each word card; `disabled` turns it off |
-| `GEMINI_MODEL` | text binding, default `gemini-3.5-flash-lite`; override it in `.env` |
+| `GEMINI_MODEL` | text binding, default `gemini-3.5-flash-lite`: the fallback model (the newest free Flash-Lite/Flash model is chosen automatically and saved in KV); override it in `.env` |
 | `API_KEY` | bearer key for the admin and words endpoints (`pnpm generate:key`) |
 | `SWAGGER_ENABLED`, `SWAGGER_USER`, `SWAGGER_PASSWORD` | optional API docs behind Basic auth |
 

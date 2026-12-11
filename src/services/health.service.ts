@@ -75,7 +75,14 @@ export async function checkVocabulary(vocab: VocabularyRepository): Promise<Voca
   return done({ empty: false, lessonPages, sample: { ...sample, word: word.enWord, pictureFound } })
 }
 
-export type GeminiCheck = { status: 'connected'; model: string; displayName: string | null; durationMs: number }
+export type GeminiCheck = {
+  status: 'connected'
+  model: string
+  displayName: string | null
+  candidates: string[]
+  discoveredAt: string | null
+  durationMs: number
+}
 
 /** What to look at for each Gemini failure. Fixed text: it never echoes a configured value. */
 export const GEMINI_HINTS: Record<GeminiFailureReason, string> = {
@@ -89,7 +96,8 @@ export const GEMINI_HINTS: Record<GeminiFailureReason, string> = {
 }
 
 /**
- * Checks that Gemini can be reached with the configured key and model, without generating anything. Connected:
+ * Checks that Gemini can be reached with the key and that the model the next example tries first exists, without
+ * generating anything. Connected:
  * `status: "connected"` with the model. Turned off (key empty or `disabled`): 503 `NOT_CONFIGURED`. Failed: 503
  * `GEMINI_ERROR` "Could not connect to Gemini." with `status: "error"`, the `reason`, a `hint` and Google's status and code.
  */
@@ -118,5 +126,6 @@ export async function checkGemini(examples: ExampleRepository): Promise<GeminiCh
       hint: 'Set GEMINI_API_KEY to a key from Google AI Studio; "disabled" turns Gemini off.'
     })
   }
-  return { status: 'connected', model: info.model, displayName: info.displayName, durationMs: elapsed() }
+  const { model, displayName, candidates, discoveredAt } = info
+  return { status: 'connected', model, displayName, candidates, discoveredAt, durationMs: elapsed() }
 }

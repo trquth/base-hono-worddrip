@@ -28,12 +28,14 @@ export type AppDeps = {
 const DEFAULT_BUZZ_URL = 'https://buzz.tranquthien.workers.dev'
 
 function createBot(env: Env): BotDeps {
+  const state = new KvStateRepository(env.STATE)
   const buzz = { baseUrl: env.BUZZ_URL?.trim() || DEFAULT_BUZZ_URL, apiKey: env.NOTIFY_API_KEY ?? '' }
   return {
     chat: new TelegramChatRepository(env.TELEGRAM_BOT_TOKEN, buzz),
     vocab: new SupabaseVocabularyRepository({ url: env.SUPABASE_URL, apiKey: env.SUPABASE_API_KEY }),
-    state: new KvStateRepository(env.STATE),
-    examples: new GeminiExampleRepository({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
+    state,
+    // GEMINI_MODEL is the last fallback; the model is chosen from Gemini's list and saved in the same KV namespace.
+    examples: new GeminiExampleRepository({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }, state)
   }
 }
 

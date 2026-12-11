@@ -181,8 +181,10 @@ describe('GET /health/gemini', () => {
   })
 
   it('with the real repository, never shows the key or URL', async () => {
+    const kv = { get: async () => null, put: async () => {} }
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":{"status":"INVALID_ARGUMENT","message":"key GEMINI-SECRET bad"}}', { status: 400 })))
-    const res = await createApp().request('/health/gemini', { headers: auth }, { ...ENV, GEMINI_API_KEY: 'GEMINI-SECRET', GEMINI_MODEL: 'm' } as unknown as Env)
+    const res = await createApp().request('/health/gemini', { headers: auth }, { ...ENV, GEMINI_API_KEY: 'GEMINI-SECRET', GEMINI_MODEL: 'm', STATE: kv } as unknown as Env)
     expect(res.status).toBe(503)
     const text = await res.text()
     expect(JSON.parse(text)).toMatchObject({ error: { code: 'GEMINI_ERROR', reason: 'http_error', upstreamStatus: 400, upstreamCode: 'INVALID_ARGUMENT' } })

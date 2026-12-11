@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { examplePrompt, generateExample, getModel } from '../../src/lib/gemini.ts'
 import { GeminiExampleRepository } from '../../src/repositories/gemini-example.repository.ts'
+import { InMemoryStateRepository } from '../../src/common/testing/fakes.ts'
 import { word } from '../helpers.ts'
 
 const creds = { apiKey: 'secret-gemini-key', model: 'gemini-test-model' }
@@ -55,10 +56,11 @@ describe('gemini client', () => {
     ['no candidate', async () => new Response('{"candidates":[]}')],
     ['an empty field', async () => answer('{"en":"   ","vi":"x"}')],
     ['a field that is too long', async () => answer(JSON.stringify({ en: 'a'.repeat(301), vi: 'x' }))]
-  ])('%s is a fixed 502 GEMINI_ERROR without the key or URL', async (_name, impl) => {
+  ])('%s is a fixed 502 GEMINI_ERROR with a reason, without the key or URL', async (_name, impl) => {
     vi.stubGlobal('fetch', vi.fn(impl))
     const error = await generateExample(creds, word('sentence')).catch((e) => e)
     expect(error).toMatchObject({ status: 502, code: 'GEMINI_ERROR', message: 'Could not generate an example.' })
+    expect(error.extra.reason).toMatch(/^(http_error|rate_limited|unreachable|timeout|invalid_response)$/)
     const dump = JSON.stringify({ message: error.message, extra: error.extra })
     expect(dump).not.toContain(creds.apiKey)
     expect(dump).not.toContain('googleapis')
@@ -69,13 +71,16 @@ describe('GeminiExampleRepository', () => {
   it.each(['', '  ', 'disabled', 'DISABLED'])('sends nothing and returns null when the key is %j', async (apiKey) => {
     const f = vi.fn(async () => ok())
     vi.stubGlobal('fetch', f)
-    expect(await new GeminiExampleRepository({ ...creds, apiKey }).generate(word('sentence'))).toBeNull()
+    expect(await new GeminiExampleRepository({ ...creds, apiKey }, new InMemoryStateRepository()).generate(word('sentence'))).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
 
   it('asks Gemini when the key is set', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ok()))
-    expect(await new GeminiExampleRepository(creds).generate(word('sentence'))).toEqual({ en: 'I read a sentence.', vi: 'Tôi đọc một câu.' })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('?pageSize=') ? new Response('{"models":[]}') : ok())))
+    expect(await new GeminiExampleRepository(creds, new InMemoryStateRepository()).generate(word('sentence'))).toEqual({
+      en: 'I read a sentence.',
+      vi: 'Tôi đọc một câu.'
+    })
   })
 })
 
@@ -126,7 +131,7 @@ describe('gemini connection check (getModel)', () => {
   it.each(['', 'disabled'])('the repository reports Gemini off (key %j) without a request', async (apiKey) => {
     const f = vi.fn()
     vi.stubGlobal('fetch', f)
-    expect(await new GeminiExampleRepository({ ...creds, apiKey }).checkConnection()).toBeNull()
+    expect(await new GeminiExampleRepository({ ...creds, apiKey }, new InMemoryStateRepository()).checkConnection()).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
 })

@@ -82,7 +82,12 @@ export class InMemoryExampleRepository extends ExampleRepository {
   readonly asked: string[] = []
   /** Every input as given, for checking what reached the writer. */
   readonly inputs: ExampleInput[] = []
-  connection: ExampleWriterInfo | null = { model: 'fake-model', displayName: 'Fake model' }
+  connection: ExampleWriterInfo | null = {
+    model: 'fake-model',
+    displayName: 'Fake model',
+    candidates: ['fake-model', 'fake-model-old'],
+    discoveredAt: '2026-12-11T00:00:00.000Z'
+  }
   checkFailWith: Error | null = null
 
   async checkConnection(): Promise<ExampleWriterInfo | null> {
