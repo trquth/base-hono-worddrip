@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { keysToCamel } from '../../src/common/case.ts'
+import type { AppError } from '../../src/common/http/error-code.ts'
 import { rpc, urlExists, wordImageUrl } from '../../src/lib/supabase.ts'
 
 const creds = { url: 'https://proj.supabase.co/', apiKey: 'anon-key' }
 afterEach(() => vi.unstubAllGlobals())
+
+const failure = (p: Promise<unknown>) => p.then(() => { throw new Error('expected a failure') }, (e: unknown) => e as AppError)
 
 describe('supabase client', () => {
   it('rpc posts the arguments to the function with the api key', async () => {
@@ -23,6 +26,39 @@ describe('supabase client', () => {
       expect(error).toMatchObject({ status: 502, code: 'SUPABASE_ERROR', message: 'Could not read the vocabulary store.' })
     }
   })
+
+  it.each([
+    ['401', () => new Response('{"message":"Invalid API key"}', { status: 401 }), { reason: 'unauthorized', upstreamStatus: 401 }],
+    ['403', () => new Response('{"code":"42501","message":"permission denied"}', { status: 403 }), { reason: 'unauthorized', upstreamStatus: 403, upstreamCode: '42501' }],
+    ['404 PGRST202', () => new Response('{"code":"PGRST202","message":"Could not find the function"}', { status: 404 }), { reason: 'not_found', upstreamStatus: 404, upstreamCode: 'PGRST202' }],
+    ['404 HTML page', () => new Response('<html>Not Found</html>', { status: 404 }), { reason: 'not_found', upstreamStatus: 404 }],
+    ['500', () => new Response('{"code":"XX000"}', { status: 500 }), { reason: 'http_error', upstreamStatus: 500, upstreamCode: 'XX000' }],
+    ['200 that is not JSON', () => new Response('<html>ok</html>', { status: 200 }), { reason: 'invalid_response', upstreamStatus: 200 }],
+    ['a free-text code', () => new Response('{"code":"bad key anon-key"}', { status: 400 }), { reason: 'http_error', upstreamStatus: 400 }]
+  ])('rpc failure %s gives the reason and what Supabase answered, without the URL or key', async (_name, respond, extra) => {
+    vi.stubGlobal('fetch', vi.fn(async () => respond()))
+    const error = await failure(rpc(creds, 'x', {}))
+    expect(error).toMatchObject({ status: 502, code: 'SUPABASE_ERROR', message: 'Could not read the vocabulary store.' })
+    expect(error.extra).toEqual(extra)
+    expect(JSON.stringify(error.extra)).not.toMatch(/anon-key|proj\.supabase/)
+  })
+
+  it('rpc tells a timeout from an unreachable Supabase', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }) }))
+    expect((await failure(rpc(creds, 'x', {}))).extra).toEqual({ reason: 'timeout' })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('connect failed https://proj.supabase.co anon-key') }))
+    expect((await failure(rpc(creds, 'x', {}))).extra).toEqual({ reason: 'unreachable' })
+  })
+
+  it.each([{ url: '', apiKey: 'anon-key' }, { url: 'https://proj.supabase.co', apiKey: '  ' }])(
+    'rpc without a URL or key is not_configured and calls nothing',
+    async (missing) => {
+      const f = vi.fn()
+      vi.stubGlobal('fetch', f)
+      expect((await failure(rpc(missing, 'x', {}))).extra).toEqual({ reason: 'not_configured' })
+      expect(f).not.toHaveBeenCalled()
+    }
+  )
 
   it('builds the public picture URL', () => {
     expect(wordImageUrl(creds, 'schools', 'a.png')).toBe(

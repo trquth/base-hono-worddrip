@@ -40,3 +40,6 @@ export const notConfiguredResponse = errorResponse('A required server binding is
 export const notFoundResponse = errorResponse('The resource does not exist (`NOT_FOUND`).')
 export const supabaseErrorResponse = errorResponse('The vocabulary store failed (`SUPABASE_ERROR`).')
 export const geminiErrorResponse = errorResponse('Gemini could not write the example (`GEMINI_ERROR`).')
+export const supabaseUnavailableResponse = errorResponse(
+  'Supabase could not be read (`SUPABASE_ERROR`), with `status: "error"`, `step`, `reason`, `hint`, and `upstreamStatus` / `upstreamCode` when Supabase answered.'
+)

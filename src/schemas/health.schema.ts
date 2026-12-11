@@ -2,7 +2,8 @@ import { z } from '@hono/zod-openapi'
 
 export const vocabularyCheckSchema = z
   .object({
-    status: z.enum(['ok', 'empty']).openapi({ description: '`empty`: Supabase answered but has no lessons, or the first lesson has no words.' }),
+    status: z.literal('connected'),
+    empty: z.boolean().openapi({ description: 'Supabase answered but has no lessons, or the first lesson has no words.' }),
     lessonPages: z.number().openapi({ description: 'Pages of lessons at one lesson per page, so the number of lessons.', example: 12 }),
     sample: z
       .object({

@@ -33,8 +33,9 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
    ```
 4. Check that the Worker can read Supabase:
    ```bash
-   curl https://<worker-url>/health/supabase -H "Authorization: Bearer $API_KEY"   # status ok, a sample lesson and word; 502 SUPABASE_ERROR if the URL or key is wrong
+   curl https://<worker-url>/health/supabase -H "Authorization: Bearer $API_KEY"
    ```
+   200 `status: "connected"` with a sample lesson and word means it works. 503 `SUPABASE_ERROR` with `status: "error"` says why in `reason` and what to check in `hint`: `unauthorized` (wrong `SUPABASE_API_KEY`), `not_found` (wrong `SUPABASE_URL`, or a missing database function: `upstreamCode` `PGRST202`), `not_configured`, `timeout`, `unreachable`, `invalid_response` or `http_error`.
 5. Send `/all_lessons` to the bot.
 
 ## Deploy with GitHub Actions

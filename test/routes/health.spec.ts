@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.ts'
 import { ErrorCode, err } from '../../src/common/http/error-code.ts'
 import { InMemoryVocabularyRepository } from '../../src/common/testing/fakes.ts'
-import type { LessonModel } from '../../src/models/vocabulary.ts'
-import { makeBot, word } from '../helpers.ts'
+import { lesson, makeBot, word } from '../helpers.ts'
 
 const ENV = {
   TELEGRAM_BOT_TOKEN: '123:tok',
@@ -18,7 +17,10 @@ const ENV = {
 
 const auth = { authorization: `Bearer ${ENV.API_KEY}` }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 type Bot = ReturnType<typeof makeBot>
 const check = (bot: Bot, headers: Record<string, string> = auth) => createApp({ bot }).request('/health/supabase', { headers }, ENV)
@@ -36,14 +38,15 @@ describe('GET /health/supabase', () => {
     expect((await createApp({ bot }).request('/health', {}, ENV)).status).toBe(200)
   })
 
-  it('reports ok with the first lesson, its first word and the picture', async () => {
+  it('reports connected with the first lesson, its first word and the picture', async () => {
     const res = await check(makeBot(3, { lesson_id_1: [word('alpha'), word('beta')] }))
     expect(res.status).toBe(200)
     const body = (await res.json()) as { data: { durationMs: number } }
     expect(body).toMatchObject({
       success: true,
       data: {
-        status: 'ok',
+        status: 'connected',
+        empty: false,
         lessonPages: 3,
         sample: { lessonId: 'lesson_id_1', lessonTitle: 'Lesson 1', word: 'alpha', pictureFound: true }
       }
@@ -54,38 +57,64 @@ describe('GET /health/supabase', () => {
   it('reports a missing picture without failing', async () => {
     const bot = makeBot(1, { lesson_id_1: [word('alpha')] })
     bot.vocab.missingPictures.add('alpha')
-    expect(await (await check(bot)).json()).toMatchObject({ data: { status: 'ok', sample: { pictureFound: false } } })
+    expect(await (await check(bot)).json()).toMatchObject({ data: { status: 'connected', empty: false, sample: { pictureFound: false } } })
   })
 
-  it('reports empty when there are no lessons, or the first lesson has no words', async () => {
-    expect(await (await check(makeBot(0))).json()).toMatchObject({ data: { status: 'empty', lessonPages: 0, sample: null } })
+  it('reports connected but empty when there are no lessons, or the first lesson has no words', async () => {
+    expect(await (await check(makeBot(0))).json()).toMatchObject({ data: { status: 'connected', empty: true, lessonPages: 0, sample: null } })
     expect(await (await check(makeBot(1))).json()).toMatchObject({
-      data: { status: 'empty', lessonPages: 1, sample: { lessonId: 'lesson_id_1', word: null, pictureFound: false } }
+      data: { status: 'connected', empty: true, lessonPages: 1, sample: { lessonId: 'lesson_id_1', word: null, pictureFound: false } }
     })
   })
 
-  it('answers 502 SUPABASE_ERROR when a read fails', async () => {
-    class FailingVocabulary extends InMemoryVocabularyRepository {
-      override async getLessonsPaging(): Promise<LessonModel[]> {
-        throw err(502, ErrorCode.SUPABASE_ERROR, 'Could not read the vocabulary store.')
+  it.each([
+    ['lessons', 'getLessonsPaging'],
+    ['words', 'getWordsPaging']
+  ] as const)('a failed %s read is 503 with status error, the step, reason and hint', async (step, method) => {
+    const vocab = new InMemoryVocabularyRepository([lesson(1)], { lesson_id_1: [word('alpha')] })
+    vi.spyOn(vocab, method).mockRejectedValue(
+      err(502, ErrorCode.SUPABASE_ERROR, 'Could not read the vocabulary store.', { reason: 'unauthorized', upstreamStatus: 401 })
+    )
+    const res = await check({ ...makeBot(), vocab })
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as { error: { durationMs: number } }
+    expect(body).toMatchObject({
+      success: false,
+      error: {
+        code: 'SUPABASE_ERROR',
+        message: 'Could not connect to Supabase.',
+        status: 'error',
+        step,
+        reason: 'unauthorized',
+        hint: "Check SUPABASE_API_KEY (the project's anon key).",
+        upstreamStatus: 401
       }
-    }
-    const res = await check({ ...makeBot(1), vocab: new FailingVocabulary() })
-    expect(res.status).toBe(502)
-    expect(await res.json()).toMatchObject({ error: { code: 'SUPABASE_ERROR', message: 'Could not read the vocabulary store.' } })
+    })
+    expect(body.error.durationMs).toBeGreaterThanOrEqual(0)
   })
 
-  it('with the real repository, a Supabase failure is 502 without the URL or key', async () => {
-    const f = vi.fn(async () => new Response('{"message":"bad key SUPABASE-ANON-SECRET"}', { status: 401 }))
+  it('with the real repository, a missing function is 503 not_found without the URL or key', async () => {
+    const f = vi.fn(async () => new Response('{"code":"PGRST202","message":"no function, key SUPABASE-ANON-SECRET"}', { status: 404 }))
     vi.stubGlobal('fetch', f)
     const res = await createApp().request('/health/supabase', { headers: auth }, ENV)
-    expect(res.status).toBe(502)
+    expect(res.status).toBe(503)
     const text = await res.text()
-    expect(JSON.parse(text)).toMatchObject({ error: { code: 'SUPABASE_ERROR' } })
+    expect(JSON.parse(text)).toMatchObject({
+      error: { code: 'SUPABASE_ERROR', status: 'error', step: 'lessons', reason: 'not_found', upstreamStatus: 404, upstreamCode: 'PGRST202' }
+    })
     expect(text).not.toContain('SUPABASE-ANON-SECRET')
     expect(text).not.toContain('secret-ref')
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('https://secret-ref.supabase.co/rest/v1/rpc/get_lessons_1000_basic_words_paging')
     expect(JSON.parse(init.body as string)).toEqual({ page_number: 1, page_size: 1 })
+  })
+
+  it('without SUPABASE_URL it is 503 not_configured and calls nothing', async () => {
+    const f = vi.fn()
+    vi.stubGlobal('fetch', f)
+    const res = await createApp().request('/health/supabase', { headers: auth }, { ...ENV, SUPABASE_URL: '' } as unknown as Env)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ error: { reason: 'not_configured', hint: 'Set SUPABASE_URL and SUPABASE_API_KEY.' } })
+    expect(f).not.toHaveBeenCalled()
   })
 })

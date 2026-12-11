@@ -1,7 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { AppEnv } from '../app.ts'
 import { ok } from '../common/http/envelope.ts'
-import { okResponse, supabaseErrorResponse, unauthorizedResponse } from '../common/http/openapi.ts'
+import { okResponse, supabaseUnavailableResponse, unauthorizedResponse } from '../common/http/openapi.ts'
 import { validationHook } from '../common/http/validation.ts'
 import { VERSION } from '../common/version.ts'
 import { vocabularyCheckSchema } from '../schemas/health.schema.ts'
@@ -24,13 +24,16 @@ const supabaseRoute = createRoute({
   tags: ['Health'],
   summary: 'Check the Supabase connection',
   description:
-    "Reads the vocabulary the way the bot does: the first lesson, its first word and that word's picture. " +
-    'A failed read is 502 `SUPABASE_ERROR`; a missing picture is only reported (`pictureFound: false`).',
+    "Reads the vocabulary the way the bot does: the first lesson, its first word and that word's picture, and answers " +
+    '`status: "connected"`. When a read fails it answers 503 `SUPABASE_ERROR` with `status: "error"`, the failing ' +
+    '`step` (`lessons` or `words`), the `reason` (`not_configured`, `unauthorized`, `not_found`, `timeout`, ' +
+    '`unreachable`, `invalid_response`, `http_error`), a `hint`, and `upstreamStatus` / `upstreamCode` when Supabase ' +
+    'answered. A missing picture is only reported (`pictureFound: false`). The URL and key never appear.',
   security: [{ Bearer: [] }],
   responses: {
-    200: okResponse(vocabularyCheckSchema, 'Supabase answered.'),
+    200: okResponse(vocabularyCheckSchema, 'Connected: Supabase answered.'),
     401: unauthorizedResponse,
-    502: supabaseErrorResponse
+    503: supabaseUnavailableResponse
   }
 })
 
