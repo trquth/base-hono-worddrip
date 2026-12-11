@@ -77,12 +77,17 @@ export const wordExampleBodySchema = z
       .trim()
       .regex(/^[A-Za-z][A-Za-z' -]{0,59}$/, "Must be 1-60 letters, spaces, ' or -.")
       .openapi({ example: 'break time' }),
+    // Missing, null, "" or only spaces all mean "not given" (the handler sends Gemini no part of speech).
     partOfSpeech: z
       .string('Must be a string.')
       .trim()
-      .regex(/^[A-Za-z ]{1,20}$/, 'Must be 1-20 letters or spaces.')
+      .regex(/^[A-Za-z ]{0,20}$/, 'Must be up to 20 letters or spaces.')
+      .nullable()
       .optional()
-      .openapi({ example: 'noun', description: 'Optional; helps Gemini use the word the right way.' })
+      .openapi({
+        example: 'noun',
+        description: 'Optional; helps Gemini use the word the right way. Leave it out, or send null or "", to give none.'
+      })
   })
   .openapi('WordExampleBody')
 

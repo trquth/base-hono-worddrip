@@ -27,12 +27,17 @@ The system SHALL answer `POST /words/example` with body `{ word, partOfSpeech? }
 
 ### Requirement: Safe prompt input
 
-The system SHALL reject, with 422 `VALIDATION_ERROR` and without calling Gemini, a `word` that is not 1-60 letters, spaces, `'` or `-` and a `partOfSpeech` that is not 1-20 letters or spaces, and SHALL drop any other body field.
+The system SHALL reject, with 422 `VALIDATION_ERROR` and without calling Gemini, a `word` that is not 1-60 letters, spaces, `'` or `-` and a `partOfSpeech` that is not up to 20 letters or spaces; SHALL treat a missing, `null`, empty or blank `partOfSpeech` as not given; and SHALL drop any other body field.
 
 #### Scenario: Quote in the word
 
 - **WHEN** the body is `{ "word": "say \"hi\"" }`
 - **THEN** it answers 422 `VALIDATION_ERROR` and Gemini is not called
+
+#### Scenario: Empty part of speech
+
+- **WHEN** the body is `{ "word": "do", "partOfSpeech": "" }` or `{ "word": "do", "partOfSpeech": null }`
+- **THEN** it answers 200 and Gemini is asked with no part of speech
 
 #### Scenario: Extra field
 

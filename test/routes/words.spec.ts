@@ -192,12 +192,26 @@ describe('POST /words/example', () => {
   })
 
   it.each([
+    ['empty', ''],
+    ['only spaces', '   '],
+    ['null', null]
+  ])('a part of speech that is %s counts as not given', async (_name, partOfSpeech) => {
+    const bot = makeBot()
+    bot.examples.example = { en: 'I do my homework.', vi: 'Tôi làm bài tập về nhà.' }
+    const res = await ask(bot, { word: 'do', partOfSpeech })
+    expect(res.status).toBe(200)
+    expect(bot.examples.inputs).toEqual([{ enWord: 'do', meaning: '', enPosition: '' }])
+  })
+
+  it.each([
     ['no word', {}],
     ['an empty word', { word: '  ' }],
     ['a word of 61 letters', { word: 'a'.repeat(61) }],
     ['digits', { word: 'abc1' }],
     ['a quote in the word', { word: 'say "hi"' }],
-    ['a bad part of speech', { word: 'apple', partOfSpeech: 'noun!' }]
+    ['a bad part of speech', { word: 'apple', partOfSpeech: 'noun!' }],
+    ['a part of speech of 21 letters', { word: 'apple', partOfSpeech: 'a'.repeat(21) }],
+    ['a part of speech that is not a string', { word: 'apple', partOfSpeech: 7 }]
   ])('%s is 422 VALIDATION_ERROR and Gemini is not asked', async (_name, body) => {
     const bot = makeBot()
     const res = await ask(bot, body)
