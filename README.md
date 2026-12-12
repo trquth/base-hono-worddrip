@@ -41,6 +41,8 @@ curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer
 | `API_KEY` | bearer key for the admin and words endpoints (`pnpm generate:key`) |
 | `SWAGGER_ENABLED`, `SWAGGER_USER`, `SWAGGER_PASSWORD` | optional API docs behind Basic auth |
 
+`CLOUDFLARE_API_TOKEN` (Edit Cloudflare Workers) and `CLOUDFLARE_ACCOUNT_ID` are deploy credentials for the `cf` CLI, read from `.env` on a local `pnpm run deploy` (GitHub repository secrets in CI). They are not Worker bindings. The GitHub deploy workflow also needs a repository secret for each Worker secret above (same names): it uploads them with the Worker on every deploy (`docs/deployment.md`).
+
 The KV namespace `STATE` is declared in `cloudflare.config.ts`.
 
 ## 🌐 Routes

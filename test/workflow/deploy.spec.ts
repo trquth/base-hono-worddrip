@@ -5,6 +5,10 @@ import { parse } from 'yaml'
 
 const workflow = parse(readFileSync('.github/workflows/deploy.yml', 'utf8'))
 const notify = workflow.jobs.notify
+const deployJob = workflow.jobs.deploy
+const secretsFile = readFileSync('.github/deploy.secrets.env', 'utf8')
+  .split('\n')
+  .filter((line) => line.trim() !== '' && !line.startsWith('#'))
 
 describe('deploy workflow: Telegram report', () => {
   it("reports through base-hono-buzz's notify.yml after verify and deploy, on every outcome", () => {
@@ -39,5 +43,31 @@ describe('deploy workflow: Telegram report', () => {
 
   it('keeps the read-only permissions', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' })
+  })
+})
+
+describe('deploy workflow: the Worker secrets', () => {
+  const step = deployJob.steps.find((s: { name?: string }) => s.name === 'Deploy to Cloudflare')
+  const names = secretsFile.map((line) => line.split('=')[0])
+
+  it('uploads them with the Worker, since a Worker that does not exist yet cannot have secrets set in advance', () => {
+    expect(step.run).toBe('pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env')
+  })
+
+  it('the secrets file holds references only, one per secret binding of cloudflare.config.ts', () => {
+    const config = readFileSync('cloudflare.config.ts', 'utf8')
+    const bound = [...config.matchAll(/^\s+([A-Z_]+): bindings\.secret\(\)/gm)].map((m) => m[1])
+    expect([...names].sort()).toEqual([...bound].sort())
+    for (const line of secretsFile) expect(line).toMatch(/^([A-Z_]+)=\$\{\1\}$/)
+  })
+
+  it('the deploy step gets each one from the repository secret of the same name', () => {
+    for (const name of names) expect(step.env[name]).toBe(`\${{ secrets.${name} }}`)
+  })
+
+  it('the check step requires them before anything is deployed', () => {
+    const check = deployJob.steps.find((s: { name?: string }) => s.name === 'Check Cloudflare secrets')
+    for (const name of names) expect(check.env[name]).toBe(`\${{ secrets.${name} }}`)
+    expect(check.run).toContain(names.join(' '))
   })
 })

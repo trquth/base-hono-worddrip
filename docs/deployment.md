@@ -20,12 +20,14 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `SWAGGER_ENABLED` | `bindings.secret()` | `true` turns on `/docs` and `/docs-json`; anything else keeps them 404 |
 | `SWAGGER_USER`, `SWAGGER_PASSWORD` | `bindings.secret()` | Basic auth for the docs on any non-local host. Required bindings, so set them (any value) even while the docs are off |
 
+`CLOUDFLARE_API_TOKEN` (Edit Cloudflare Workers) and `CLOUDFLARE_ACCOUNT_ID` are deploy credentials for the `cf` CLI, not bindings: they go in `.env` for a local `pnpm run deploy` and in the GitHub repository secrets for the workflow below. Never add them to `cloudflare.config.ts`.
+
 > **Migrating from the GAS project:** `AppConstants` there hard-coded the Supabase key, the Telegram bot token and the chat id in source. They now live only in bindings. If that repository was ever shared or pushed, treat the bot token as exposed and rotate it with @BotFather (`/revoke`) before using it here.
 
 ## First deploy
 
-1. Create the secrets in the Worker with the `cf` CLI (`pnpm exec cf --help`, then `pnpm exec cf cli search "secret"`), one per secret above. Do this before the first deploy.
-2. `pnpm typecheck && pnpm test && pnpm build`, then `pnpm run deploy`.
+1. A Worker that does not exist yet cannot have secrets set in advance, so the first deploy must carry them: `pnpm exec cf deploy --secrets-file .env` (only the keys the config declares are uploaded; the `CLOUDFLARE_*` lines are ignored), or let the GitHub workflow below do it. Later, one secret can be changed with `pnpm exec cf cli search "secret"`.
+2. `pnpm typecheck && pnpm test && pnpm build`, then `pnpm exec cf deploy --secrets-file .env` (a plain `pnpm run deploy` works once the Worker exists).
 3. Point Telegram at the Worker (once per URL):
    ```bash
    curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $API_KEY"
@@ -48,10 +50,10 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 `.github/workflows/deploy.yml` deploys when a version tag `vX.Y.Z` is pushed (or by hand from the Actions tab, on main). Three jobs:
 
 1. `verify`: checks the tagged commit is on main, installs with `pnpm install --frozen-lockfile`, runs `pnpm typecheck`, `pnpm test` and `pnpm build`, and uploads `.cloudflare/output` as an artifact.
-2. `deploy` (environment `production`): downloads that build, checks the Cloudflare secrets, dry-runs `cf deploy --prebuilt --dry-run`, then `cf deploy --prebuilt`. What was tested is exactly what ships.
+2. `deploy` (environment `production`): downloads that build, checks the Cloudflare secrets, dry-runs `cf deploy --prebuilt --dry-run`, then `cf deploy --prebuilt --secrets-file .github/deploy.secrets.env`. What was tested is exactly what ships.
 3. `notify`: reports the result to Telegram through base-hono-buzz's reusable `notify.yml` (`POST /notify/telegram/build` on buzz): success with `Deployed vX.Y.Z` and the `WORKER_URL` link, or the failed stage (`Typecheck, test and build` or `Deploy to Cloudflare`), or cancelled. It runs on every outcome except a manual run off main (nothing ran), and gets only `NOTIFY_API_KEY`, never the Cloudflare secrets. Without the repository secret `NOTIFY_API_KEY` (buzz's key) it is skipped quietly.
 
-One-time setup: create a Cloudflare API token with **Edit Cloudflare Workers** (this account only), add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and set the Worker's own secrets with the `cf` CLI (the workflow never reads them). Optional: the repository variable `WORKER_URL` links the deployment (and the Telegram report), and the repository secret `NOTIFY_API_KEY` turns on the Telegram report.
+One-time setup: create a Cloudflare API token with **Edit Cloudflare Workers** (this account only), add the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and add one repository secret per Worker secret in the Bindings table, with the same name (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NOTIFY_API_KEY`, `TELEGRAM_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_API_KEY`, `GEMINI_API_KEY`, `API_KEY`, `SWAGGER_ENABLED`, `SWAGGER_USER`, `SWAGGER_PASSWORD`). The deploy step puts them in its environment and `.github/deploy.secrets.env` (references only, no values) tells `cf deploy` to upload them with the Worker, which is the only way to give a Worker that does not exist yet its secrets. The repository secrets are therefore the source of truth: every deploy overwrites a value changed only in the Cloudflare dashboard. The check step fails with the missing names before anything is deployed. Optional: the repository variable `WORKER_URL` links the deployment (and the Telegram report), and the repository secret `NOTIFY_API_KEY` turns on the Telegram report.
 
 ## Apps Script scheduler
 

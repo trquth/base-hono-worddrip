@@ -1,8 +1,9 @@
 # Deploys the Worker to Cloudflare when a version tag like v1.2.3 is pushed (other tags, e.g. vtest, are ignored),
 # normally with `pnpm release`, or by hand from the Actions tab on main. Typecheck, test and build run first;
 # the deploy job then ships exactly that build. Needs the repository secrets CLOUDFLARE_API_TOKEN (Edit Cloudflare
-# Workers) and CLOUDFLARE_ACCOUNT_ID. The Worker's own secrets (bot token, API keys...) are set once by hand
-# with the cf CLI and are never touched here. Optional: the WORKER_URL variable links the live URL.
+# Workers) and CLOUDFLARE_ACCOUNT_ID. The Worker's own secrets (bot token, API keys...) are the repository secrets
+# of the same names, listed in .github/deploy.secrets.env and uploaded with the Worker by `cf deploy --secrets-file`
+# (a Worker that does not exist yet cannot have secrets set in advance). Optional: the WORKER_URL variable links the live URL.
 # The last job reports the result to Telegram through base-hono-buzz's notify.yml (POST /notify/telegram/build on
 # https://buzz.tranquthien.workers.dev, with the repository secret NOTIFY_API_KEY; skipped quietly without it).
 name: Deploy to Cloudflare
@@ -112,15 +113,27 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTIFY_API_KEY: ${{ secrets.NOTIFY_API_KEY }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_API_KEY: ${{ secrets.SUPABASE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          API_KEY: ${{ secrets.API_KEY }}
+          SWAGGER_ENABLED: ${{ secrets.SWAGGER_ENABLED }}
+          SWAGGER_USER: ${{ secrets.SWAGGER_USER }}
+          SWAGGER_PASSWORD: ${{ secrets.SWAGGER_PASSWORD }}
         run: |
           missing=""
-          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
-          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID NOTIFY_API_KEY TELEGRAM_WEBHOOK_SECRET SUPABASE_URL SUPABASE_API_KEY GEMINI_API_KEY API_KEY SWAGGER_ENABLED SWAGGER_USER SWAGGER_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
           if [ -n "$missing" ]; then
             echo "::error title=Cloudflare secrets missing::Add repository secret(s):$missing — Settings → Secrets and variables → Actions → New repository secret. See README → CI and automatic deploys."
             exit 1
           fi
-          echo "Cloudflare secrets are set."
+          echo "Cloudflare and Worker secrets are set."
 
       - name: Check the build (dry run)
         run: pnpm exec cf deploy --prebuilt --dry-run
@@ -129,7 +142,18 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec cf deploy --prebuilt
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTIFY_API_KEY: ${{ secrets.NOTIFY_API_KEY }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_API_KEY: ${{ secrets.SUPABASE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          API_KEY: ${{ secrets.API_KEY }}
+          SWAGGER_ENABLED: ${{ secrets.SWAGGER_ENABLED }}
+          SWAGGER_USER: ${{ secrets.SWAGGER_USER }}
+          SWAGGER_PASSWORD: ${{ secrets.SWAGGER_PASSWORD }}
+        run: pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env
 
   notify:
     name: Report the result
