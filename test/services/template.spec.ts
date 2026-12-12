@@ -63,7 +63,7 @@ describe('MarkdownV2 text', () => {
 
   it('adds the AI example with the word highlighted and both lines escaped', () => {
     const text = wordMeaningText(word('sentence'), { en: 'Write one sentence (short)!', vi: 'Viết một câu (ngắn)!' })
-    expect(text).toContain('✨ AI Ex\\. Write one *SENTENCE* \\(short\\)\\!\n🇻🇳 Viết một câu \\(ngắn\\)\\!\n')
+    expect(text).toContain('✨ Ex\\. Write one *SENTENCE* \\(short\\)\\!\n🇻🇳 Viết một câu \\(ngắn\\)\\!\n')
     expect(text).not.toContain('📝 Ex')
   })
 })

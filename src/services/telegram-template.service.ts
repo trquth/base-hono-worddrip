@@ -95,5 +95,5 @@ export function wordMeaningText(word: WordModel, example?: WordExample | null): 
     `*${escapeMarkdownV2(word.enWord.toUpperCase())}* \\- _${escapeMarkdownV2(word.phonetic)}_\n` +
     `🔎 \\(${escapeMarkdownV2(word.enPosition)}\\) ${escapeMarkdownV2(word.meaning)}\n`
   if (!example) return head + `📝 Ex\\. ${highlightWordInSentence(word.sentenceEn, word.enWord)}\n`
-  return head + `✨ AI Ex\\. ${highlightWordInSentence(example.en, word.enWord)}\n` + `🇻🇳 ${escapeMarkdownV2(example.vi)}\n`
+  return head + `✨ Ex\\. ${highlightWordInSentence(example.en, word.enWord)}\n` + `🇻🇳 ${escapeMarkdownV2(example.vi)}\n`
 }
