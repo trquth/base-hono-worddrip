@@ -71,6 +71,7 @@ describe('POST /words/next', () => {
       example: { en: 'I see an alpha.', vi: 'Tôi thấy một alpha.' }
     })
     expect(first.data.word).not.toHaveProperty('totalPages')
+    expect(bot.examples.inputs[0]!.categoryTitle).toBe('Schools')
 
     expect(await (await next(bot)).json()).toMatchObject({ data: { status: 'word', word: { enWord: 'beta' }, pictureUrl: null } })
     expect(await (await next(bot)).json()).toMatchObject({ data: { word: { enWord: 'gamma' } } })

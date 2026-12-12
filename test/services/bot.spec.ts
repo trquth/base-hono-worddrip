@@ -102,6 +102,7 @@ describe('handleUpdate', () => {
     await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
     await handleUpdate(bot, press('start_learning'), CHAT)
     expect(bot.examples.asked).toEqual(['alpha'])
+    expect(bot.examples.inputs[0]!.categoryTitle).toBe('Schools')
     expect(bot.chat.sent[1]).toMatchObject({ kind: 'photo' })
     expect(bot.chat.sent[1]!.text).toContain('✨ AI Ex\\. The *ALPHA* test is easy\\.\n🇻🇳 Bài kiểm tra alpha dễ\\.\n')
     expect(bot.chat.sent[1]!.text).not.toContain('📝 Ex')

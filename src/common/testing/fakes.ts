@@ -97,7 +97,7 @@ export class InMemoryExampleRepository extends ExampleRepository {
 
   async generate(word: ExampleInput): Promise<WordExample | null> {
     this.asked.push(word.enWord)
-    this.inputs.push({ enWord: word.enWord, meaning: word.meaning, enPosition: word.enPosition })
+    this.inputs.push({ enWord: word.enWord, meaning: word.meaning, enPosition: word.enPosition, categoryTitle: word.categoryTitle })
     if (this.failWith) throw this.failWith
     return this.example
   }

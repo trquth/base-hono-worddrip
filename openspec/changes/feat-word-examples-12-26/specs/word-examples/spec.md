@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Make the AI example a beginner sentence about communication or work.
+Make the AI example a beginner sentence on the topic of its lesson or another fitting everyday topic.
 
 ## MODIFIED Requirements
 
 ### Requirement: AI example on the word card
 
-The system SHALL ask Gemini for one short English example sentence that uses the word, written for a beginner (CEFR A1-A2) and set in everyday communication or at work (or a simple everyday situation when the word does not fit those topics), and its Vietnamese translation, each time it sends a word card, and SHALL add them to the card under the stored example.
+The system SHALL ask Gemini for one short English example sentence that uses the word, written for a beginner (CEFR A1-A2) and set preferably in the topic of the word's lesson, in a situation from daily life, communication or a question, otherwise in whichever topic fits the word best (daily life, communication, questions, family and friends, school, travel, health, hobbies or work), or in a simple everyday situation when none fits, and its Vietnamese translation, each time it sends a word card, and SHALL add them to the card under the stored example.
 
 #### Scenario: Card with an AI example
 
@@ -29,5 +29,10 @@ The system SHALL ask Gemini for one short English example sentence that uses the
 
 #### Scenario: Prompt topic and level
 
-- **WHEN** Gemini is asked for an example
-- **THEN** the prompt asks for a beginner (CEFR A1-A2) sentence set in everyday communication or at work, with a simple everyday situation as the fallback
+- **WHEN** Gemini is asked for an example of a word that belongs to a lesson
+- **THEN** the prompt asks for a beginner (CEFR A1-A2) sentence names the word's lesson as the preferred topic (in a situation from daily life, communication or a question) and lists the other topics as the fallback, with a simple everyday situation last, and allows a statement or a simple question
+
+#### Scenario: Prompt without a lesson
+
+- **WHEN** `POST /words/example` asks Gemini for an example of a word, which has no lesson
+- **THEN** the prompt lists the broad topics and does not mention a lesson

@@ -18,15 +18,24 @@ const exampleSchema = z.object({
 
 /** Where the example sentences take place: change these lines to steer every example (card and API). */
 export const EXAMPLE_TOPICS =
-  'Set the sentence in everyday communication (talking, asking, messaging, phone calls) or at work (office, ' +
-  'colleagues, meetings, emails). Use common words and the present simple or present continuous tense where possible. ' +
-  'If the word does not fit those topics naturally, use a simple everyday situation instead.'
+  'Pick whichever of these topics fits the word most naturally: daily life (home, food, shopping, weather), ' +
+  'communication (talking, messaging, phone calls), asking and answering questions, family and friends, school and ' +
+  'study, travel and directions, health, hobbies, or work. The sentence may be a statement or a simple question. Use ' +
+  'common words and the present simple or present continuous tense where possible. If the word fits none of these, ' +
+  'use a simple everyday situation instead.'
 
 export function examplePrompt(word: ExampleInput): string {
   const meaning = word.meaning.trim() ? ` with the meaning "${word.meaning.trim()}"` : ''
+  // The lesson comes from our own data, but it is still text in a prompt: no quotes or line breaks can escape it.
+  const lesson = (word.categoryTitle ?? '').replace(/["\s]+/g, ' ').trim()
+  const lessonTopic = lesson
+    ? `The word comes from the lesson "${lesson}": prefer that lesson's topic, in a situation from daily life, ` +
+      'communication or a question; if it does not fit the word naturally, pick another topic. '
+    : ''
   return (
     `Write one short, simple English sentence (15 words or fewer) for a beginner learner (CEFR A1-A2) that uses the ` +
     `${word.enPosition.trim() || 'word'} "${word.enWord.trim()}"${meaning}. ` +
+    lessonTopic +
     `${EXAMPLE_TOPICS} ` +
     'Then translate that sentence into natural Vietnamese. Answer as JSON: {"en": "...", "vi": "..."}.'
   )

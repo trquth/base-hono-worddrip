@@ -4,7 +4,7 @@ A Telegram bot for learning the "1000 basic words" vocabulary, running on **Clou
 
 ## ✨ Features
 
-- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted, plus a fresh beginner example about communication or work and its Vietnamese translation, written by Gemini) and **Next Word**. Shown words are remembered per lesson, so no word repeats; a finished lesson offers **Review again**.
+- `/all_lessons` lists the lessons (10 per page, Previous / Next buttons); pick one to see its card, then **Start Learning** to get one word at a time (picture, phonetic, meaning, example with the word highlighted, plus a fresh beginner example on an everyday topic and its Vietnamese translation, written by Gemini) and **Next Word**. Shown words are remembered per lesson, so no word repeats; a finished lesson offers **Review again**.
 - Lessons and words come from Supabase; each chat's position is kept in Workers KV.
 - Only the chat in `TELEGRAM_CHAT_ID` is served; the webhook only accepts Telegram's secret-token header.
 - Admin endpoints to set and check the Telegram webhook (replacing `?method=setWebhook` / `checkWebhook` of the GAS web app).

@@ -22,8 +22,8 @@ export interface WordModel {
   totalPages: number
 }
 
-/** What the example writer needs to know about a word. A `WordModel` is one. */
-export type ExampleInput = Pick<WordModel, 'enWord' | 'meaning' | 'enPosition'>
+/** What the example writer needs to know about a word. A `WordModel` is one; `categoryTitle` (its lesson) is optional. */
+export type ExampleInput = Pick<WordModel, 'enWord' | 'meaning' | 'enPosition'> & { categoryTitle?: string }
 
 /** An AI-written example sentence for a word, with its Vietnamese translation. */
 /**
