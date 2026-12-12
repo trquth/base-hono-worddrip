@@ -11,6 +11,7 @@
     "release": "bash scripts/release.sh",
     "manage": "bash scripts/manage.sh",
     "generate:key": "node scripts/generate-api-key.mjs",
+    "webhook": "bash scripts/set-webhook.sh",
     "gas:push": "bash scripts/push-gas.sh",
     "test": "vitest run"
   },

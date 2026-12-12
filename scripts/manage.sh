@@ -176,6 +176,12 @@ a_release() {
   ask_release v
   run bash scripts/release.sh "$v"
 }
+a_webhook() {
+  header "Activate the Telegram webhook (registers <worker>/telegram/webhook with Telegram)"
+  local url
+  prompt url "Worker URL" "$(grep -E '^WORKER_URL=' .env 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+  if [ -n "$url" ]; then run bash scripts/set-webhook.sh "$url"; else run bash scripts/set-webhook.sh; fi
+}
 a_gas_push() {
   header "Push the Apps Script (runs the GitHub workflow gas.yml on main)"
   run bash scripts/push-gas.sh --watch
@@ -197,6 +203,7 @@ build|a_build|🏗  Build|🧰 Quality
 install|a_install|📦 Install dependencies|🧰 Quality
 release-dry|a_release_dry|🎭 Rehearse a release (dry run)|🏷  Release
 release|a_release|🚢 Release + deploy to production|🏷  Release
+webhook|a_webhook|🔗 Activate the Telegram webhook|🏷  Release
 gas|a_gas_push|📤 Push the Apps Script (gas/)|🏷  Release
 "
 

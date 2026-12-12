@@ -28,7 +28,7 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 
 1. A Worker that does not exist yet cannot have secrets set in advance, so the first deploy must carry them: `set -a; . ./.env; set +a; pnpm exec cf deploy --secrets-file .github/deploy.secrets.env` (that file lists only the 11 Worker secrets as references to the exported `.env` values). **Never pass `.env` itself as the secrets file**: it also holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and every key in the file is uploaded into the Worker. Or let the GitHub workflow below do it. Later, one secret can be changed with `pnpm exec cf cli search "secret"`.
 2. `pnpm typecheck && pnpm test && pnpm build`, then the deploy command above (a plain `pnpm run deploy` works once the Worker exists).
-3. Point Telegram at the Worker (once per URL):
+3. Point Telegram at the Worker (once per URL, and after changing `TELEGRAM_WEBHOOK_SECRET`): `pnpm webhook` (or `pnpm manage webhook`; `pnpm webhook --info` only shows what Telegram has on file). It reads `API_KEY` from `.env`, never prints it, and uses `WORKER_URL` from `.env` or the first argument for the Worker URL. By hand:
    ```bash
    curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer $API_KEY"
    curl https://<worker-url>/telegram/webhook/info -H "Authorization: Bearer $API_KEY"   # pendingUpdateCount, lastErrorMessage

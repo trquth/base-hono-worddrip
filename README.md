@@ -76,6 +76,7 @@ Responses use the envelope `{ success, data, message, timestamp }` or `{ success
 | `pnpm run deploy` | `cf deploy` |
 | `pnpm generate:key` | print a random key (writes nothing) |
 | `pnpm release [bump] [--dry-run]` | bump, tag and push; the tag deploys |
+| `pnpm webhook [url] [--webhook-url <https url>] [--info]` | point Telegram at the deployed Worker (`POST /telegram/webhook/set`, then `GET /telegram/webhook/info`); `API_KEY` comes from `.env` and is never printed |
 | `pnpm gas:push [--watch]` | push `gas/` to Google Apps Script (runs the GitHub workflow `gas.yml` on main) |
 | `pnpm manage [action]` | interactive script menu |
 
