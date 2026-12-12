@@ -3,7 +3,7 @@
 # the deploy job then ships exactly that build. Needs the repository secrets CLOUDFLARE_API_TOKEN (Edit Cloudflare
 # Workers) and CLOUDFLARE_ACCOUNT_ID. The Worker's own secrets (bot token, API keys...) are the repository secrets
 # of the same names, listed in .github/deploy.secrets.env and uploaded with the Worker by `cf deploy --secrets-file`
-# (a Worker that does not exist yet cannot have secrets set in advance). Optional: the WORKER_URL variable links the live URL.
+# (a Worker that does not exist yet cannot have secrets set in advance). The live URL is read from cf's output; the optional WORKER_URL variable is the fallback.
 # The last job reports the result to Telegram through base-hono-buzz's notify.yml (POST /notify/telegram/build on
 # https://buzz.tranquthien.workers.dev, with the repository secret NOTIFY_API_KEY; skipped quietly without it).
 name: Deploy to Cloudflare
@@ -81,11 +81,14 @@ jobs:
     timeout-minutes: 10
     env:
       CF_SEND_TELEMETRY: 'false'
+    # The live Worker URL, taken from cf's output (WORKER_URL is the fallback); used by the report below.
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
 
     # Shows each run under the repository's Deployments, linked to the live Worker when WORKER_URL is set
     environment:
       name: production
-      url: ${{ vars.WORKER_URL }}
+      url: ${{ steps.deploy.outputs.url || vars.WORKER_URL }}
 
     steps:
       - name: Check out
@@ -139,7 +142,9 @@ jobs:
         run: pnpm exec cf deploy --prebuilt --dry-run
 
       - name: Deploy to Cloudflare
+        id: deploy
         env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -153,7 +158,19 @@ jobs:
           SWAGGER_ENABLED: ${{ secrets.SWAGGER_ENABLED }}
           SWAGGER_USER: ${{ secrets.SWAGGER_USER }}
           SWAGGER_PASSWORD: ${{ secrets.SWAGGER_PASSWORD }}
-        run: pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env
+        run: |
+          set -o pipefail
+          pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1 || true)
+          echo "url=${url:-$WORKER_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Show the link
+        if: ${{ success() && steps.deploy.outputs.url != '' }}
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          echo "::notice title=Deployed ${{ github.ref_name }}::$URL"
+          printf '### Deployed %s\n\n%s\n' "${{ github.ref_name }}" "$URL" >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     name: Report the result
@@ -166,7 +183,7 @@ jobs:
       project: Worddrip · Worker
       message: ${{ needs.deploy.result == 'success' && format('Deployed {0}', github.ref_name) || '' }}
       failed_stage: ${{ needs.verify.result == 'failure' && 'Typecheck, test and build' || (needs.deploy.result == 'failure' && 'Deploy to Cloudflare' || '') }}
-      live_url: ${{ vars.WORKER_URL || '' }}
+      live_url: ${{ needs.deploy.outputs.url || vars.WORKER_URL || '' }}
     # Posts to POST /notify/telegram/build on the buzz notifier; skipped quietly if NOTIFY_API_KEY is unset.
     # The Cloudflare secrets are never passed to it.
     secrets:

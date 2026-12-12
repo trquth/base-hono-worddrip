@@ -33,7 +33,7 @@ describe('deploy workflow: Telegram report', () => {
     expect(notify.with.message).toBe("${{ needs.deploy.result == 'success' && format('Deployed {0}', github.ref_name) || '' }}")
     expect(notify.with.failed_stage).toContain("needs.verify.result == 'failure' && 'Typecheck, test and build'")
     expect(notify.with.failed_stage).toContain("needs.deploy.result == 'failure' && 'Deploy to Cloudflare'")
-    expect(notify.with.live_url).toBe("${{ vars.WORKER_URL || '' }}")
+    expect(notify.with.live_url).toBe("${{ needs.deploy.outputs.url || vars.WORKER_URL || '' }}")
   })
 
   it('the failed-stage names match the job names', () => {
@@ -51,7 +51,7 @@ describe('deploy workflow: the Worker secrets', () => {
   const names = secretsFile.map((line) => line.split('=')[0])
 
   it('uploads them with the Worker, since a Worker that does not exist yet cannot have secrets set in advance', () => {
-    expect(step.run).toBe('pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env')
+    expect(step.run).toContain('pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env')
   })
 
   it('the secrets file holds references only, one per secret binding of cloudflare.config.ts', () => {
@@ -69,5 +69,26 @@ describe('deploy workflow: the Worker secrets', () => {
     const check = deployJob.steps.find((s: { name?: string }) => s.name === 'Check Cloudflare secrets')
     for (const name of names) expect(check.env[name]).toBe(`\${{ secrets.${name} }}`)
     expect(check.run).toContain(names.join(' '))
+  })
+})
+
+describe('deploy workflow: the live link', () => {
+  const steps: { name?: string; id?: string; run?: string; if?: string }[] = deployJob.steps
+
+  it('takes the URL from the output of cf deploy and exposes it, falling back to WORKER_URL', () => {
+    const step = steps.find((s) => s.id === 'deploy')!
+    expect(step.run).toContain('set -o pipefail')
+    expect(step.run).toContain('--secrets-file .github/deploy.secrets.env')
+    expect(step.run).toContain('workers\\.dev')
+    expect(step.run).toContain('url=${url:-$WORKER_URL}')
+    expect(deployJob.outputs.url).toBe('${{ steps.deploy.outputs.url }}')
+    expect(deployJob.environment.url).toBe('${{ steps.deploy.outputs.url || vars.WORKER_URL }}')
+  })
+
+  it('shows the link in the log and the run summary after a successful deploy', () => {
+    const show = steps.find((s) => s.name === 'Show the link')!
+    expect(show.if).toContain('success()')
+    expect(show.run).toContain('GITHUB_STEP_SUMMARY')
+    expect(show.run).toContain('::notice')
   })
 })
