@@ -88,9 +88,18 @@ describe('deploy workflow: the live link', () => {
 
   it('shows the link in the log and the run summary after a successful deploy', () => {
     const show = steps.find((s) => s.name === 'Show the link')!
-    expect(show.if).toContain('success()')
+    expect(show.if).toBe('${{ success() }}')
     expect(show.run).toContain('GITHUB_STEP_SUMMARY')
     expect(show.run).toContain('::notice')
+  })
+
+  it('writes the summary like the Apps Script push: heading, version, link, version ID, commit and a health hint', () => {
+    const show = steps.find((s) => s.name === 'Show the link')!
+    expect(show.run).toContain('### Cloudflare Worker deploy')
+    for (const bullet of ['- Version:', '- Worker:', '- Worker version ID:', '- Commit:']) expect(show.run).toContain(bullet)
+    expect(show.run).toContain('/health')
+    expect(deployJob.outputs.version_id).toBe('${{ steps.deploy.outputs.version_id }}')
+    expect(steps.find((s) => s.id === 'deploy')!.run).toContain('Current Version ID')
   })
 })
 

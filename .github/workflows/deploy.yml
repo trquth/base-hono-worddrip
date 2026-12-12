@@ -84,6 +84,7 @@ jobs:
     # The live Worker URL, taken from cf's output (WORKER_URL is the fallback); used by the report below.
     outputs:
       url: ${{ steps.deploy.outputs.url }}
+      version_id: ${{ steps.deploy.outputs.version_id }}
 
     # Shows each run under the repository's Deployments, linked to the live Worker when WORKER_URL is set
     environment:
@@ -163,14 +164,39 @@ jobs:
           pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env 2>&1 | tee "$RUNNER_TEMP/deploy.log"
           url=$(grep -oE 'https://worddrip\.[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1 || true)
           echo "url=${url:-$WORKER_URL}" >> "$GITHUB_OUTPUT"
+          version_id=$(grep -oE 'Current Version ID: [0-9a-f-]+' "$RUNNER_TEMP/deploy.log" | head -1 | sed 's/.*: //' || true)
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
 
       - name: Show the link
-        if: ${{ success() && steps.deploy.outputs.url != '' }}
+        if: ${{ success() }}
         env:
           URL: ${{ steps.deploy.outputs.url }}
+          VERSION_ID: ${{ steps.deploy.outputs.version_id }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
         run: |
-          echo "::notice title=Deployed ${{ github.ref_name }}::$URL"
-          printf '### Deployed %s\n\n%s\n' "${{ github.ref_name }}" "$URL" >> "$GITHUB_STEP_SUMMARY"
+          version=$(node -p 'require("./package.json").version')
+          if [ -n "$URL" ]; then
+            link="[$URL]($URL)"
+            echo "::notice title=Deployed $REF_NAME::$URL"
+          else
+            link="(no Worker URL found in cf's output; set the WORKER_URL repository variable to see the link)"
+            echo "::warning::No Worker URL found in cf deploy's output."
+          fi
+          {
+            echo "### Cloudflare Worker deploy"
+            echo ""
+            echo "- Version: \`$version\` (\`$REF_NAME\`)"
+            echo "- Worker: $link"
+            [ -z "$VERSION_ID" ] || echo "- Worker version ID: \`$VERSION_ID\`"
+            echo "- Commit: \`${SHA:0:7}\`"
+            echo ""
+            if [ -n "$URL" ]; then
+              echo "Open \`$URL/health\` to check it; run \`pnpm webhook\` once after the first deploy."
+            else
+              echo "Run \`pnpm webhook\` once after the first deploy."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     name: Report the result
