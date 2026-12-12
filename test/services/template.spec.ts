@@ -50,19 +50,20 @@ describe('MarkdownV2 text', () => {
   it('renders the word card', () => {
     const text = wordMeaningText(word('sentence'))
     expect(text.startsWith('*SENTENCE* \\- _/ˈsɛn\\.təns/_\n')).toBe(true)
-    expect(text).toContain('💡\\(noun\\) nghia \\(n\\.\\)')
-    expect(text).toContain('📖 Ex: ')
+    expect(text).toContain('🔎 \\(noun\\) nghia \\(n\\.\\)')
+    expect(text).toContain('📝 Ex\\. ')
     expect(text).not.toContain('🤖')
   })
 
   it('escapes the lesson title in the lesson-done text', () => {
     expect(lessonDoneText({ ...lesson(1), title: 'Food (a-z).' }, 12)).toBe(
-      '🎉 You have seen all *12* words of *Food \\(a\\-z\\)\\.*\\!\nPress Review again to go through them once more\\.'
+      '🏆 Great job\\! You finished all *12* words of *Food \\(a\\-z\\)\\.*\\!\nTap Review again to practise them once more\\.'
     )
   })
 
   it('adds the AI example with the word highlighted and both lines escaped', () => {
     const text = wordMeaningText(word('sentence'), { en: 'Write one sentence (short)!', vi: 'Viết một câu (ngắn)!' })
-    expect(text.endsWith('🤖 AI: Write one *SENTENCE* \\(short\\)\\!\n🇻🇳 Viết một câu \\(ngắn\\)\\!\n')).toBe(true)
+    expect(text).toContain('✨ AI Ex\\. Write one *SENTENCE* \\(short\\)\\!\n🇻🇳 Viết một câu \\(ngắn\\)\\!\n')
+    expect(text).not.toContain('📝 Ex')
   })
 })

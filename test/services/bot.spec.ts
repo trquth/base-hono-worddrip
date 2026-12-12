@@ -17,7 +17,7 @@ describe('handleUpdate', () => {
     const bot = makeBot(12)
     expect(await handleUpdate(bot, message('/all_lessons'), CHAT)).toBe(true)
     expect(bot.chat.sent).toHaveLength(1)
-    expect(bot.chat.sent[0]).toMatchObject({ chatId: CHAT, text: '⭐️ Please choose a lesson:' })
+    expect(bot.chat.sent[0]).toMatchObject({ chatId: CHAT, text: '📚 Pick a lesson to begin:' })
     expect(bot.chat.sent[0]!.options.keyboard).toHaveLength(6)
   })
 
@@ -76,7 +76,7 @@ describe('handleUpdate', () => {
   it('picking a lesson confirms it, then Start Learning sends its words with a picture', async () => {
     const bot = makeBot(2, words)
     await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
-    expect(bot.chat.sent[0]!.text).toContain('You have selected the lesson')
+    expect(bot.chat.sent[0]!.text).toContain('Lesson picked')
     expect(bot.chat.sent[0]!.options.keyboard![0]!.map((b) => b.callback_data)).toEqual(['back_to_lessons', 'start_learning'])
 
     await handleUpdate(bot, press('start_learning'), CHAT)
@@ -103,7 +103,8 @@ describe('handleUpdate', () => {
     await handleUpdate(bot, press('start_learning'), CHAT)
     expect(bot.examples.asked).toEqual(['alpha'])
     expect(bot.chat.sent[1]).toMatchObject({ kind: 'photo' })
-    expect(bot.chat.sent[1]!.text).toContain('🤖 AI: The *ALPHA* test is easy\\.\n🇻🇳 Bài kiểm tra alpha dễ\\.\n')
+    expect(bot.chat.sent[1]!.text).toContain('✨ AI Ex\\. The *ALPHA* test is easy\\.\n🇻🇳 Bài kiểm tra alpha dễ\\.\n')
+    expect(bot.chat.sent[1]!.text).not.toContain('📝 Ex')
   })
 
   it('still sends the word card, picture and buttons when the AI example fails, logging only the code', async () => {
@@ -134,10 +135,10 @@ describe('handleUpdate', () => {
     await handleUpdate(bot, press('lesson_lesson_id_1'), CHAT)
     for (const key of ['start_learning', 'next_word', 'next_word']) await handleUpdate(bot, press(key), CHAT)
     const done = bot.chat.sent.at(-1)!
-    expect(done).toMatchObject({ kind: 'text', text: '🎉 You have seen all *2* words of *Lesson 1*\\!\nPress Review again to go through them once more\\.' })
+    expect(done).toMatchObject({ kind: 'text', text: '🏆 Great job\\! You finished all *2* words of *Lesson 1*\\!\nTap Review again to practise them once more\\.' })
     expect(done.options.keyboard).toEqual([
       [
-        { text: '🔙 Back to Lessons', callback_data: 'back_to_lessons' },
+        { text: '⬅️ Back to Lessons', callback_data: 'back_to_lessons' },
         { text: '🔁 Review again', callback_data: 'review_lesson' }
       ]
     ])
@@ -155,13 +156,13 @@ describe('handleUpdate', () => {
   it('Review again with no lesson selected asks to choose one', async () => {
     const bot = makeBot(2, words)
     await handleUpdate(bot, press('review_lesson'), CHAT)
-    expect(bot.chat.sent[0]!.text).toContain('Please choose a lesson first')
+    expect(bot.chat.sent[0]!.text).toContain('Pick a lesson first')
   })
 
   it('asks to choose a lesson when words are requested before any is selected', async () => {
     const bot = makeBot(2, words)
     await handleUpdate(bot, press('start_learning'), CHAT)
-    expect(bot.chat.sent[0]!.text).toContain('Please choose a lesson first')
+    expect(bot.chat.sent[0]!.text).toContain('Pick a lesson first')
   })
 
   it('selecting an unknown lesson sends nothing', async () => {

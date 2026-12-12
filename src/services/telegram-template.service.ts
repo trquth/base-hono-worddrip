@@ -22,44 +22,44 @@ export function lessonListKeyboard(data: LessonDataModel): InlineKeyboardButton[
   const canPrevious = currentPage > 1
   const canNext = currentPage < totalPages
   rows.push([
-    button(canPrevious ? '⬅️ Previous' : '🛑 Previous', canPrevious ? TelegramKeys.LESSON_PREVIOUS_PAGE : TelegramKeys.NO_ACTION),
+    button(canPrevious ? '◀️ Previous' : '⛔ Previous', canPrevious ? TelegramKeys.LESSON_PREVIOUS_PAGE : TelegramKeys.NO_ACTION),
     button(`${currentPage} / ${totalPages}`, TelegramKeys.NO_ACTION),
-    button(canNext ? 'Next ➡️' : '🛑 Next', canNext ? TelegramKeys.LESSON_NEXT_PAGE : TelegramKeys.NO_ACTION)
+    button(canNext ? 'Next ▶️' : '⛔ Next', canNext ? TelegramKeys.LESSON_NEXT_PAGE : TelegramKeys.NO_ACTION)
   ])
   return rows
 }
 
-export const lessonListText = '⭐️ Please choose a lesson:'
-export const noLessonsText = escapeMarkdownV2('🫙 No lessons available. Please reload.')
-export const chooseLessonFirstText = escapeMarkdownV2('📚 Please choose a lesson first: /all_lessons')
+export const lessonListText = '📚 Pick a lesson to begin:'
+export const noLessonsText = escapeMarkdownV2('🌱 No lessons yet. Tap Reload to try again.')
+export const chooseLessonFirstText = escapeMarkdownV2('👉 Pick a lesson first: /all_lessons')
 
 export function selectedLessonText(lesson: LessonModel): string {
   return (
-    `✅ You have selected the lesson: *${escapeMarkdownV2(lesson.title)}* \\- \\(_${escapeMarkdownV2(lesson.viTitle)}_\\)\n` +
-    `This lesson contains *${lesson.totalWord}* words\\.\n` +
+    `🎯 Lesson picked: *${escapeMarkdownV2(lesson.title)}* \\- \\(_${escapeMarkdownV2(lesson.viTitle)}_\\)\n` +
+    `This lesson has *${lesson.totalWord}* words\\.\n` +
     `${'\\-'.repeat(90)}\n` +
-    '📚 To start learning, please click the button below\\.\n' +
-    '🎉 Happy learning\\!'
+    '🚀 Tap Start Learning when you\'re ready\\.\n' +
+    '✨ Have fun\\!'
   )
 }
 
 export const startLearningKeyboard = (): InlineKeyboardButton[][] => [
-  [button('🔙 Back to Categories', TelegramKeys.BACK_TO_LESSONS), button('🚀 Start Learning', TelegramKeys.START_LEARNING)]
+  [button('⬅️ Back to Lessons', TelegramKeys.BACK_TO_LESSONS), button('🚀 Start Learning', TelegramKeys.START_LEARNING)]
 ]
 
 export function lessonDoneText(lesson: LessonModel, total: number): string {
   return (
-    `🎉 You have seen all *${total}* words of *${escapeMarkdownV2(lesson.title)}*\\!\n` +
-    'Press Review again to go through them once more\\.'
+    `🏆 Great job\\! You finished all *${total}* words of *${escapeMarkdownV2(lesson.title)}*\\!\n` +
+    'Tap Review again to practise them once more\\.'
   )
 }
 
 export const lessonDoneKeyboard = (): InlineKeyboardButton[][] => [
-  [button('🔙 Back to Lessons', TelegramKeys.BACK_TO_LESSONS), button('🔁 Review again', TelegramKeys.REVIEW_LESSON)]
+  [button('⬅️ Back to Lessons', TelegramKeys.BACK_TO_LESSONS), button('🔁 Review again', TelegramKeys.REVIEW_LESSON)]
 ]
 
 export const wordMeaningKeyboard = (): InlineKeyboardButton[][] => [
-  [button('♥️ Remember', TelegramKeys.REMEMBER_WORD), button('Next Word ➡️', TelegramKeys.NEXT_WORD)]
+  [button('❤️ Remember', TelegramKeys.REMEMBER_WORD), button('Next Word ▶️', TelegramKeys.NEXT_WORD)]
 ]
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -89,12 +89,11 @@ export function highlightWordInSentence(sentence: string, word: string): string 
   }
 }
 
-/** The word card; with `example`, two more lines: the AI sentence (word highlighted) and its Vietnamese translation. */
+/** The word card; the AI sentence (word highlighted) and its Vietnamese translation replace the dictionary example, which is shown only when there is no AI example. */
 export function wordMeaningText(word: WordModel, example?: WordExample | null): string {
-  const text =
+  const head =
     `*${escapeMarkdownV2(word.enWord.toUpperCase())}* \\- _${escapeMarkdownV2(word.phonetic)}_\n` +
-    `💡\\(${escapeMarkdownV2(word.enPosition)}\\) ${escapeMarkdownV2(word.meaning)}\n` +
-    `📖 Ex: ${highlightWordInSentence(word.sentenceEn, word.enWord)}\n`
-  if (!example) return text
-  return text + `🤖 AI: ${highlightWordInSentence(example.en, word.enWord)}\n` + `🇻🇳 ${escapeMarkdownV2(example.vi)}\n`
+    `🔎 \\(${escapeMarkdownV2(word.enPosition)}\\) ${escapeMarkdownV2(word.meaning)}\n`
+  if (!example) return head + `📝 Ex\\. ${highlightWordInSentence(word.sentenceEn, word.enWord)}\n`
+  return head + `✨ AI Ex\\. ${highlightWordInSentence(example.en, word.enWord)}\n` + `🇻🇳 ${escapeMarkdownV2(example.vi)}\n`
 }
