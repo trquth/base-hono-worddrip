@@ -133,7 +133,7 @@ describe('gas workflow: credentials', () => {
 
   it('uses only GitHub actions, none of them given a secret', () => {
     const uses = steps.filter((s) => s.uses).map((s) => s.uses)
-    expect(uses).toEqual(['actions/checkout@v4', 'actions/setup-node@v4'])
+    expect(uses).toEqual(['actions/checkout@v7', 'actions/setup-node@v7'])
     for (const s of steps.filter((x) => x.uses)) expect(JSON.stringify(s)).not.toContain('secrets.')
   })
 })
