@@ -9,7 +9,7 @@ Sends a word to Telegram several times a day by calling the Worker's `POST /word
 
 ## Schedule
 
-`HOURS = [7, 11, 14, 17, 21]` in `Code.gs`: one daily trigger per hour, Vietnam time, so five words a day. Apps Script runs an hourly trigger at some minute within that hour (not exactly on the hour). To change the hours, edit `HOURS` and run `installTriggers` again (it replaces the old triggers). Each word also asks Gemini for an example, so more hours use more of Gemini's free daily limit.
+`HOURS = [7, 11, 14, 17, 21]` in `Code.gs`: one daily trigger per hour, Vietnam time, so five words a day. Apps Script runs an hourly trigger at some minute within that hour (not exactly on the hour). To change the hours, edit `HOURS` and run `installTriggers` again (it replaces **every** trigger of the project, so none is duplicated). Each word also asks Gemini for an example, so more hours use more of Gemini's free daily limit.
 
 ## Setup
 
@@ -19,7 +19,7 @@ The script is deployed **only** with the "Push Apps Script" workflow: it writes 
 2. Do the one-time setup below (clasp login, `CLASPRC_JSON`, `GAS_SCRIPT_ID`, `API_KEY`, `WORKER_URL`), commit and push `gas/` to `main`, then run `pnpm gas:push --watch`. The push fails, naming it, when `API_KEY` or `WORKER_URL` is empty or malformed.
 3. Reload the editor, run **`checkSetup`** and authorize when asked. The log should show `GET /health → 200` and `GET /health/supabase → 200 (API_KEY accepted, Supabase connected)`; nothing is sent to Telegram.
 4. Pick a lesson in Telegram (`/all_lessons`), then run **`sendWord`** once: one word card arrives in the chat.
-5. Run **`installTriggers`**: **Triggers** (clock icon) lists five `sendWord` triggers.
+5. Run **`installTriggers`**: **Triggers** (clock icon) lists five `sendWord` triggers (any other trigger of the project is deleted first).
 
 ## Push from GitHub Actions
 
@@ -55,7 +55,7 @@ A push replaces **every** file of the target project with `Code.gs` and `appsscr
 1. **Back it up**: Overview (ⓘ) → **Make a copy**.
 2. Set the repository **variable** `GAS_SCRIPT_ID` to its Script ID (Project Settings → IDs), and delete any **secret** `GAS_SCRIPT_ID`: a secret with the same value makes GitHub mask the id (`***`) in the run.
 3. `pnpm gas:push --watch`, then reload the editor: only `Code.gs` and `appsscript.json` remain.
-4. **Triggers**: delete the old ones (their functions no longer exist), then make sure the repository secret `API_KEY` and the variable `WORKER_URL` are set (the push needs both), run `checkSetup` and `installTriggers`.
+4. **Triggers**: `installTriggers` deletes the old ones for you (their functions no longer exist, so each firing would fail with "Script function not found" and email you), so just make sure the repository secret `API_KEY` and the variable `WORKER_URL` are set (the push needs both), run `checkSetup` and `installTriggers`.
 5. The old web app (`doPost`) is gone: point Telegram at the Worker (`POST /telegram/webhook/set`, see [docs/deployment.md](../docs/deployment.md)). The old code held the bot token and the Supabase key in plain text and the project history keeps them: revoke that bot token with @BotFather if you have not.
 
 ## Telegram report

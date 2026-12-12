@@ -51,7 +51,7 @@ function sendWord() {
   throw new Error(message);
 }
 
-/** Run once by hand: one daily trigger per hour in HOURS. Removes this project's old sendWord triggers first. */
+/** Run once by hand: one daily trigger per hour in HOURS. Removes every existing trigger of this project first. */
 function installTriggers() {
   removeTriggers();
   HOURS.forEach(function (hour) {
@@ -60,16 +60,20 @@ function installTriggers() {
   Logger.log('Installed ' + HOURS.length + ' daily triggers for ' + HANDLER + ' at ' + HOURS.join(', ') + ' h (' + TIME_ZONE + ').');
 }
 
-/** Deletes every sendWord trigger of this project. */
+/**
+ * Deletes every trigger of this project, not only sendWord: the project holds only this script, and a trigger left over
+ * from an older script (e.g. fetchAll) fails with "Script function not found" and emails the owner on every run.
+ */
 function removeTriggers() {
   var removed = 0;
+  var stale = [];
   ScriptApp.getProjectTriggers().forEach(function (trigger) {
-    if (trigger.getHandlerFunction() === HANDLER) {
-      ScriptApp.deleteTrigger(trigger);
-      removed++;
-    }
+    var handler = trigger.getHandlerFunction();
+    if (handler !== HANDLER && stale.indexOf(handler) === -1) stale.push(handler);
+    ScriptApp.deleteTrigger(trigger);
+    removed++;
   });
-  Logger.log('Removed ' + removed + ' ' + HANDLER + ' trigger(s).');
+  Logger.log('Removed ' + removed + ' trigger(s)' + (stale.length ? ', including stale ones for: ' + stale.join(', ') : '') + '.');
 }
 
 /** Checks the setup without sending anything to Telegram: the key is set and accepted, and Supabase is connected. */

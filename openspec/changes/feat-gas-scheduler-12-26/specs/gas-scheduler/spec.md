@@ -66,3 +66,22 @@ The "Push Apps Script" workflow SHALL write `API_KEY` and `WORKER_URL` into the 
 
 - **WHEN** `WORKER_URL` is not an https origin or `API_KEY` is not 32 to 256 characters of `A-Z a-z 0-9 _ -`
 - **THEN** the push fails with an error that does not contain the value
+
+### Requirement: Triggers
+
+The system SHALL provide `installTriggers`, which first deletes every trigger of the Apps Script project and then creates one daily `sendWord` trigger per hour of `HOURS`, and `removeTriggers`, which deletes every trigger of the project and logs the handlers of the stale ones.
+
+#### Scenario: Install triggers
+
+- **WHEN** the owner runs `installTriggers` with `HOURS` [7, 11, 14, 17, 21]
+- **THEN** the project has exactly five `sendWord` triggers, at 7, 11, 14, 17 and 21 h Vietnam time
+
+#### Scenario: Rerun
+
+- **WHEN** the owner runs `installTriggers` again
+- **THEN** the old triggers are deleted first, so none is duplicated
+
+#### Scenario: Stale trigger of an old script
+
+- **WHEN** the project still has a trigger for another function, such as `fetchAll`, and the owner runs `installTriggers` or `removeTriggers`
+- **THEN** that trigger is deleted too and the log names `fetchAll` as a stale one

@@ -240,6 +240,18 @@ describe('gas/Code.gs', () => {
     expect(code).not.toMatch(/Logger\.log\([^)]*apiKey_\(\)/)
   })
 
+  it('installTriggers replaces every trigger of the project, removeTriggers deletes them all and names the stale ones', () => {
+    const install = code.slice(code.indexOf('function installTriggers()'), code.indexOf('function removeTriggers()'))
+    expect(install.indexOf('removeTriggers();')).toBeGreaterThan(-1)
+    expect(install.indexOf('removeTriggers();')).toBeLessThan(install.indexOf('ScriptApp.newTrigger(HANDLER)'))
+    expect(install).toContain('.atHour(hour).inTimezone(TIME_ZONE)')
+    const remove = code.slice(code.indexOf('function removeTriggers()'), code.indexOf('function checkSetup()'))
+    // No `if (handler === HANDLER)` around the delete: every trigger goes, so an old script's trigger cannot fail every run.
+    expect(remove).not.toMatch(/===\s*HANDLER/)
+    expect(remove).toContain('ScriptApp.deleteTrigger(trigger)')
+    expect(remove).toContain('stale ones for')
+  })
+
   it('checks the setup without sending a word', () => {
     const check = code.slice(code.indexOf('function checkSetup'), code.indexOf('// ---- helpers'))
     expect(check).toContain('/health/supabase')
