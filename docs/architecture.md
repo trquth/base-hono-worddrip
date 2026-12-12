@@ -60,7 +60,7 @@ Every message and word card is sent through the buzz notifier (base-hono-buzz, `
 
 ## Scheduler (gas/)
 
-`gas/Code.gs` is a Google Apps Script whose daily time triggers (7, 11, 14, 17 and 21 h, Vietnam time) call `POST /words/send` with the `API_KEY`, so a word arrives without pressing anything. It reads `API_KEY` and the Worker URL from the Script Property of the same name, else from its `API_KEY` / `WORKER_URL` constants, which the push stamps into the pushed copy from the repository secret `API_KEY` and the repository variable `WORKER_URL` (no URL or key is committed in the file; the key is readable by anyone who can open the Apps Script project); `checkSetup` calls `/health` and `/health/supabase` and sends nothing. `.github/workflows/gas.yml` pushes it with clasp (`pnpm gas:push`); see [gas/README.md](../gas/README.md).
+`gas/Code.gs` is a Google Apps Script whose daily time triggers (7, 11, 14, 17 and 21 h, Vietnam time) call `POST /words/send` with the `API_KEY`, so a word arrives without pressing anything. Its `API_KEY` and `WORKER_URL` constants have no default and no Script Property: the push stamps them into the pushed copy from the repository secret `API_KEY` and the repository variable (or secret) `WORKER_URL`, fails when either is empty, and the script throws while one is empty (nothing is committed in the file; the key is readable by anyone who can open the Apps Script project); `checkSetup` calls `/health` and `/health/supabase` and sends nothing. `.github/workflows/gas.yml` pushes it with clasp (`pnpm gas:push`); see [gas/README.md](../gas/README.md).
 
 ## AI examples
 

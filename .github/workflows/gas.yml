@@ -66,10 +66,11 @@ jobs:
       - name: Stamp the project version
         id: stamp
         env:
-          # The Worker's https URL (a repository variable, not a secret); empty leaves the Script Property as the only source.
-          WORKER_URL: ${{ vars.WORKER_URL }}
-          # The Worker's API_KEY (a repository secret): stamped into the pushed copy only, never printed. Empty leaves the
-          # Script Property as the only source.
+          # The Worker's https URL: a repository variable (preferred, it is not a secret), else a secret of the same name
+          # (GitHub then masks it as *** in the log). Required: the step fails when it is empty.
+          WORKER_URL: ${{ vars.WORKER_URL || secrets.WORKER_URL }}
+          # The Worker's API_KEY (a repository secret): stamped into the pushed copy only, never printed. Required: the step
+          # fails when it is empty.
           API_KEY: ${{ secrets.API_KEY }}
         run: |
           node -e '
@@ -81,28 +82,25 @@ jobs:
             if (!src.includes(placeholder)) { console.error("::error::" + placeholder + " not found in " + file); process.exit(1); }
             src = src.replace(placeholder, "var VERSION = \x27" + version + "\x27;");
             console.log("Code.gs VERSION = " + version);
+            const missing = [];
             let workerUrl = (process.env.WORKER_URL || "").trim().replace(/\/+$/, "");
-            if (workerUrl) {
-              if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(workerUrl)) { console.error("::error::The repository variable WORKER_URL must be an https origin such as https://worddrip.example.workers.dev."); process.exit(1); }
-              const urlPlaceholder = "var WORKER_URL = \x27\x27;";
-              if (!src.includes(urlPlaceholder)) { console.error("::error::" + urlPlaceholder + " not found in " + file); process.exit(1); }
-              src = src.replace(urlPlaceholder, "var WORKER_URL = \x27" + workerUrl + "\x27;");
-              console.log("Code.gs WORKER_URL = " + workerUrl);
-            } else {
-              console.log("::notice::The repository variable WORKER_URL is not set: the Script Property WORKER_URL must be set in the Apps Script project.");
-            }
             const apiKey = (process.env.API_KEY || "").trim();
-            if (apiKey) {
-              if (!/^[A-Za-z0-9_-]{32,256}$/.test(apiKey)) { console.error("::error::The repository secret API_KEY is not a key made by pnpm generate:key (32-256 characters of A-Z a-z 0-9 _ -)."); process.exit(1); }
-              const keyPlaceholder = "var API_KEY = \x27\x27;";
-              if (!src.includes(keyPlaceholder)) { console.error("::error::" + keyPlaceholder + " not found in " + file); process.exit(1); }
-              src = src.replace(keyPlaceholder, "var API_KEY = \x27" + apiKey + "\x27;");
-              console.log("Code.gs API_KEY = (stamped from the repository secret)");
-            } else {
-              console.log("::notice::The repository secret API_KEY is not set: the Script Property API_KEY must be set in the Apps Script project.");
+            if (!workerUrl) missing.push("WORKER_URL (a repository variable, or a secret: the Worker https origin)");
+            if (!apiKey) missing.push("API_KEY (a repository secret: the Worker API_KEY)");
+            if (missing.length) { console.error("::error::Missing: " + missing.join("; ") + ". Add it under Settings > Secrets and variables > Actions, then run again."); process.exit(1); }
+            if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(workerUrl)) { console.error("::error::The repository variable (or secret) WORKER_URL must be an https origin such as https://worddrip.example.workers.dev."); process.exit(1); }
+            if (!/^[A-Za-z0-9_-]{32,256}$/.test(apiKey)) { console.error("::error::The repository secret API_KEY is not a key made by pnpm generate:key (32-256 characters of A-Z a-z 0-9 _ -)."); process.exit(1); }
+            const urlPlaceholder = "var WORKER_URL = \x27\x27;";
+            const keyPlaceholder = "var API_KEY = \x27\x27;";
+            for (const p of [urlPlaceholder, keyPlaceholder]) {
+              if (!src.includes(p)) { console.error("::error::" + p + " not found in " + file); process.exit(1); }
             }
+            src = src.replace(urlPlaceholder, "var WORKER_URL = \x27" + workerUrl + "\x27;");
+            src = src.replace(keyPlaceholder, "var API_KEY = \x27" + apiKey + "\x27;");
+            console.log("Code.gs WORKER_URL = " + workerUrl);
+            console.log("Code.gs API_KEY = (stamped from the repository secret)");
             fs.writeFileSync(file, src);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\nworker_url=" + workerUrl + "\napi_key_stamped=" + (apiKey ? "true" : "false") + "\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\nworker_url=" + workerUrl + "\n");
           '
 
       - name: Show the target project
@@ -113,7 +111,6 @@ jobs:
           # true/false only, never the value: a secret of the same name masks the variable (***) in the log.
           GAS_SCRIPT_ID_ALSO_SECRET: ${{ secrets.GAS_SCRIPT_ID != '' }}
           WORKER_URL_STAMPED: ${{ steps.stamp.outputs.worker_url }}
-          API_KEY_STAMPED: ${{ steps.stamp.outputs.api_key_stamped }}
         run: |
           version=$(node -p 'require("../package.json").version')
           echo "Version: $version"
@@ -136,12 +133,8 @@ jobs:
             echo ""
             echo "- Version: \`$version\`"
             echo "- Project: $link"
-            if [ -n "$WORKER_URL_STAMPED" ]; then echo "- Worker: $WORKER_URL_STAMPED"; else echo "- Worker: from the \`WORKER_URL\` Script Property (the repository variable \`WORKER_URL\` is not set)"; fi
-            if [ "$API_KEY_STAMPED" = "true" ]; then
-              echo "- API key: stamped from the repository secret \`API_KEY\` (not shown). ⚠️ It is readable by anyone who can open the Apps Script project."
-            else
-              echo "- API key: from the \`API_KEY\` Script Property (the repository secret \`API_KEY\` is not set)"
-            fi
+            echo "- Worker: $WORKER_URL_STAMPED"
+            echo "- API key: stamped from the repository secret \`API_KEY\` (not shown). ⚠️ It is readable by anyone who can open the Apps Script project."
             echo "- Files: \`Code.gs\`, \`appsscript.json\`"
             [ -z "$note" ] || echo "- ⚠️ $note"
             echo ""

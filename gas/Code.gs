@@ -6,10 +6,10 @@
  * finished it sends the lesson-done message; with no lesson selected it sends "choose a lesson first".
  *
  * Setup (see gas/README.md):
- *   1. The GitHub push writes the Worker's https URL (e.g. https://worddrip.<subdomain>.workers.dev) into WORKER_URL
- *      and the Worker's API_KEY into API_KEY below, from the repository variable WORKER_URL and the repository secret
- *      API_KEY. A Script Property of the same name (Project Settings → Script Properties), if you set one, overrides
- *      it; if you paste this file by hand, the two Script Properties are required.
+ *   1. Push it with the "Push Apps Script" workflow: it writes the Worker's https URL (e.g.
+ *      https://worddrip.<subdomain>.workers.dev) into WORKER_URL and the Worker's API_KEY into API_KEY below, from the
+ *      repository variable WORKER_URL and the repository secret API_KEY, and fails when either is empty. There is no
+ *      default and no Script Property: a copy pasted by hand has empty values and every call throws.
  *   2. Run checkSetup, then installTriggers once, and authorize when asked.
  *
  * The repository never contains the key: API_KEY below is empty here and is filled in only in the pushed copy.
@@ -23,11 +23,11 @@ var HOURS = [7, 11, 14, 17, 21];
 var VERSION = 'dev';
 
 /** The Worker's https URL; .github/workflows/gas.yml writes it on every push from the repository variable WORKER_URL.
- *  Empty in the repository: the Script Property WORKER_URL (checked first) must then be set. */
+ *  Empty in the repository, and there is no default: workerUrl_() throws while it is empty. */
 var WORKER_URL = '';
 
 /** The Worker's API_KEY; .github/workflows/gas.yml writes it on every push from the repository secret API_KEY.
- *  Empty in the repository, and never logged: the Script Property API_KEY (checked first) must be set when it is empty. */
+ *  Empty in the repository, there is no default, and it is never logged: apiKey_() throws while it is empty. */
 var API_KEY = '';
 
 var TIME_ZONE = 'Asia/Ho_Chi_Minh';
@@ -114,19 +114,15 @@ function callWorker_(method, path, payload) {
 }
 
 function apiKey_() {
-  var key = PropertiesService.getScriptProperties().getProperty('API_KEY') || API_KEY;
-  if (!key) {
-    throw new Error('API_KEY is not set: add it under Project Settings → Script Properties, or set the API_KEY repository secret and push again.');
-  }
-  return key.trim();
+  var key = (API_KEY || '').trim();
+  if (!key) throw new Error('API_KEY is not set: set the API_KEY repository secret and push again.');
+  return key;
 }
 
 function workerUrl_() {
-  var url = (PropertiesService.getScriptProperties().getProperty('WORKER_URL') || WORKER_URL || '').trim().replace(/\/+$/, '');
+  var url = (WORKER_URL || '').trim().replace(/\/+$/, '');
   if (!/^https:\/\//.test(url)) {
-    throw new Error(
-      "WORKER_URL is not set: add the Worker's https URL under Project Settings → Script Properties, or set the WORKER_URL repository variable and push again."
-    );
+    throw new Error("WORKER_URL is not set: set the WORKER_URL repository variable (the Worker's https URL) and push again.");
   }
   return url;
 }
@@ -140,7 +136,7 @@ function parseJson_(text) {
 }
 
 function hint_(status, code) {
-  if (status === 401) return "API_KEY differs from the Worker's API_KEY: update the Script Property";
+  if (status === 401) return "API_KEY differs from the Worker's API_KEY: update the API_KEY repository secret and push again";
   if (status === 404) return 'the Worker has no such route: check WORKER_URL, or deploy the Worker';
   if (status === 503) return 'the Worker cannot send: NOTIFY_API_KEY (buzz) is not set on the Worker';
   if (code === 'SUPABASE_ERROR') return 'the Worker could not read Supabase: run checkSetup';

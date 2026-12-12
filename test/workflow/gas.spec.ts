@@ -52,8 +52,7 @@ describe('gas workflow: push', () => {
     expect(show.env).toEqual({
       GAS_SCRIPT_ID_VAR: '${{ vars.GAS_SCRIPT_ID }}',
       GAS_SCRIPT_ID_ALSO_SECRET: "${{ secrets.GAS_SCRIPT_ID != '' }}",
-      WORKER_URL_STAMPED: '${{ steps.stamp.outputs.worker_url }}',
-      API_KEY_STAMPED: '${{ steps.stamp.outputs.api_key_stamped }}'
+      WORKER_URL_STAMPED: '${{ steps.stamp.outputs.worker_url }}'
     })
     expect(runOf(show)).toContain('- API key:')
     expect(runOf(show)).toContain('- Worker:')
@@ -75,31 +74,36 @@ describe('gas workflow: push', () => {
     expect(readFileSync('gas/Code.gs', 'utf8').split("var VERSION = 'dev';").length).toBe(2)
   })
 
-  it('stamps the Worker URL from the WORKER_URL variable, only an https origin, and says when it is not set', () => {
+  it('stamps WORKER_URL and API_KEY, requires both (an empty one fails the push) and validates their format', () => {
     const stamp = stepNamed('Stamp the project version')
-    expect(stamp.env).toMatchObject({ WORKER_URL: '${{ vars.WORKER_URL }}' })
+    expect(stamp.env).toMatchObject({
+      WORKER_URL: '${{ vars.WORKER_URL || secrets.WORKER_URL }}',
+      API_KEY: '${{ secrets.API_KEY }}'
+    })
     const run = runOf(stamp)
     expect(run).toContain("var WORKER_URL = \\x27\\x27;")
+    expect(run).toContain("var API_KEY = \\x27\\x27;")
+    // Both are required: an empty value stops the push with an error naming it; there is no notice-only branch.
+    expect(run).toContain('::error::Missing: ')
+    expect(run).toContain('if (!workerUrl) missing.push("WORKER_URL')
+    expect(run).toContain('if (!apiKey) missing.push("API_KEY')
+    expect(run).not.toContain('::notice::')
+    expect(run).not.toContain('Script Property')
+    // Format: an https origin, and a key like the one pnpm generate:key makes.
     expect(run).toContain('A-Za-z0-9.-')
     expect(run).toContain('must be an https origin')
+    expect(run).toContain('A-Za-z0-9_-]{32,256}')
     expect(run).toContain('process.exit(1)')
-    expect(run).toContain('::notice::The repository variable WORKER_URL is not set')
     expect(run).toContain('worker_url=')
   })
 
-  it('stamps API_KEY from the repository secret: a key from pnpm generate:key only, never printed', () => {
+  it('never prints the key: no log, output or summary line carries its value', () => {
     const stamp = stepNamed('Stamp the project version')
-    expect(stamp.env).toMatchObject({ API_KEY: '${{ secrets.API_KEY }}' })
     const run = runOf(stamp)
-    expect(run).toContain("var API_KEY = \\x27\\x27;")
-    expect(run).toContain('A-Za-z0-9_-]{32,256}')
-    expect(run).toContain('::notice::The repository secret API_KEY is not set')
-    // The value is never logged, put in an output or in the summary: only "stamped" and a true/false flag.
-    expect(run).not.toMatch(/console\.(log|error)\([^)]*apiKey[^)]*\)\s*;?\s*process/)
-    expect(run).not.toMatch(/console\.log\([^;]*[+,]\s*apiKey/)
-    expect(run).toContain('(apiKey ? "true" : "false")')
-    expect(run).not.toMatch(/\+\s*apiKey\s*\+\s*"\\n/)
-    expect(run).toContain('api_key_stamped=')
+    expect(run).toContain('Code.gs API_KEY = (stamped from the repository secret)')
+    expect(run).not.toMatch(/console\.(log|error)\([^;]*[+,]\s*apiKey/)
+    expect(run).not.toContain('api_key_stamped')
+    expect(runOf(stepNamed('Show the target project'))).not.toMatch(/echo[^\n]*\$API_KEY/)
   })
 
   it('checks the secret and the script id before using them', () => {
@@ -142,7 +146,7 @@ describe('gas workflow: credentials', () => {
     const using = steps.filter((s) => JSON.stringify(s).includes('secrets.CLASPRC_JSON')).map((s) => s.name)
     expect(using).toEqual(['Check Apps Script secrets', 'Write clasp credentials and project file'])
     expect(new Set(raw.match(/secrets\.\w+/g))).toEqual(
-      new Set(['secrets.CLASPRC_JSON', 'secrets.GAS_SCRIPT_ID', 'secrets.NOTIFY_API_KEY', 'secrets.API_KEY'])
+      new Set(['secrets.CLASPRC_JSON', 'secrets.GAS_SCRIPT_ID', 'secrets.NOTIFY_API_KEY', 'secrets.API_KEY', 'secrets.WORKER_URL'])
     )
     // secrets.API_KEY goes only to the stamp step, which writes it into the pushed copy and never prints it.
     expect(steps.filter((s) => JSON.stringify(s).includes('secrets.API_KEY')).map((s) => s.name)).toEqual(['Stamp the project version'])
@@ -222,13 +226,13 @@ describe('gas/Code.gs', () => {
     expect(JSON.parse(readFileSync('gas/appsscript.json', 'utf8')).timeZone).toBe('Asia/Ho_Chi_Minh')
   })
 
-  it('reads API_KEY from Script Properties, and WORKER_URL from the property first, then the stamped constant; no URL or key in the file', () => {
-    expect(code).toContain("getProperty('API_KEY')")
-    expect(code).toContain("getProperty('WORKER_URL') || WORKER_URL")
-    // The committed constant is empty: the push stamps it, so no URL is ever committed.
+  it('has no default and no Script Property for API_KEY or WORKER_URL: empty placeholders that throw until the push fills them', () => {
+    expect(code).not.toContain('getProperty')
+    // The committed constants are empty: the push stamps them, so no URL or key is ever committed.
     expect(code.split("var WORKER_URL = '';").length).toBe(2)
     expect(code.split("var API_KEY = '';").length).toBe(2)
-    expect(code).toContain("getProperty('API_KEY') || API_KEY")
+    expect(code).toContain("throw new Error('API_KEY is not set: set the API_KEY repository secret and push again.')")
+    expect(code).toContain('WORKER_URL is not set: set the WORKER_URL repository variable')
     expect(code).not.toContain('DEFAULT_WORKER_URL')
     expect(code).not.toMatch(/workers\.dev['"]/)
     // A pasted key (API_KEY, a bot token) has a long run of letters and digits; the file has none.
