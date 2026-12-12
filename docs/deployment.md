@@ -20,7 +20,7 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 | `SWAGGER_ENABLED` | `bindings.secret()` | `true` turns on `/docs` and `/docs-json`; anything else keeps them 404 |
 | `SWAGGER_USER`, `SWAGGER_PASSWORD` | `bindings.secret()` | Basic auth for the docs on any non-local host. Required bindings, so set them (any value) even while the docs are off |
 
-`CLOUDFLARE_API_TOKEN` (Edit Cloudflare Workers) and `CLOUDFLARE_ACCOUNT_ID` are deploy credentials for the `cf` CLI, not bindings: they go in `.env` for a local `pnpm run deploy` and in the GitHub repository secrets for the workflow below. Never add them to `cloudflare.config.ts`.
+`CLOUDFLARE_API_TOKEN` (Edit Cloudflare Workers) and `CLOUDFLARE_ACCOUNT_ID` are deploy credentials for the `cf` CLI, not bindings: they go in `.env` for a local `pnpm run deploy` and in the GitHub repository secrets for the workflow below. Never add them to `cloudflare.config.ts`. The same goes for `GAS_SCRIPT_ID` and `CLASPRC_JSON` (the Apps Script push credentials, see [gas/README.md](../gas/README.md)): they are in `.env` for reference only, are set in GitHub as the repository variable and secret of the same names, and `.env` is never passed to `cf deploy` as a secrets file.
 
 > **Migrating from the GAS project:** `AppConstants` there hard-coded the Supabase key, the Telegram bot token and the chat id in source. They now live only in bindings. If that repository was ever shared or pushed, treat the bot token as exposed and rotate it with @BotFather (`/revoke`) before using it here.
 

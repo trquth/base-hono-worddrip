@@ -134,7 +134,7 @@ a_env() {
   ui_step "Read .env and the shell"
   local key value req missing=0
   for key in API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_WEBHOOK_SECRET NOTIFY_API_KEY SUPABASE_URL SUPABASE_API_KEY GEMINI_API_KEY \
-    SWAGGER_ENABLED SWAGGER_USER SWAGGER_PASSWORD CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+    SWAGGER_ENABLED SWAGGER_USER SWAGGER_PASSWORD CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GAS_SCRIPT_ID CLASPRC_JSON; do
     value=${!key:-}
     if [ -z "$value" ] && [ -f .env ]; then
       value=$(grep -E "^${key}=" .env | tail -1 | cut -d= -f2- || true)
@@ -146,6 +146,7 @@ a_env() {
       SUPABASE_*) req="${DIM}Supabase${R}" ;;
       GEMINI_*) req="${DIM}AI examples (or disabled)${R}" ;;
       CLOUDFLARE_*) req="${DIM}local deploy${R}" ;;
+      GAS_SCRIPT_ID|CLASPRC_JSON) req="${DIM}Apps Script push${R}" ;;
       *) req="${DIM}Swagger docs${R}" ;;
     esac
     if [ -n "$value" ]; then printf '  ✅ %-24s set\n' "$key"
