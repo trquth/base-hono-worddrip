@@ -19,8 +19,8 @@ const DOCS_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="SwaggerUI" />
-<title>SwaggerUI</title>
+<meta name="description" content="Worddrip API documentation" />
+<title>Worddrip API</title>
 <link rel="icon" type="image/png" sizes="32x32" href="${SWAGGER_ASSETS}/favicon-32x32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="${SWAGGER_ASSETS}/favicon-16x16.png" />
 </head>

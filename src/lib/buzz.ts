@@ -7,7 +7,6 @@ export type BuzzCredentials = { baseUrl: string; apiKey: string }
 
 export type BuzzTelegramMessage = {
   botToken: string
-  chatId: string
   /** MarkdownV2, every dynamic value already escaped by the caller. The caption when `photoUrl` is set. */
   markdown: string
   /** Sends a photo with `markdown` as its caption instead of a text message. */
@@ -28,25 +27,24 @@ type BuzzResponse = {
 const UPSTREAM_CODE = /^[A-Z_]{1,40}$/
 
 /**
- * Sends one Telegram message (or photo) with our bot through buzz's POST /notify/telegram/messages.
+ * Sends one Telegram message (or photo) with our bot through buzz's POST /notify/telegram/me, which always sends to buzz's own owner chat (no chat id is sent).
  * Any failure (unreachable, 401, 422, Telegram rejecting it) is a 502 TELEGRAM_ERROR that never carries the bot token,
- * the buzz key or the chat id. When buzz (or a Cloudflare error page in its place) answered, the error carries
+ * or the buzz key. When buzz (or a Cloudflare error page in its place) answered, the error carries
  * `upstreamStatus` and, for buzz's own errors, `upstreamCode`; `retryAfterSeconds` is passed on when Telegram rate-limits.
  */
 export async function sendTelegramMessage(
   { baseUrl, apiKey }: BuzzCredentials,
-  { botToken, chatId, markdown, photoUrl, keyboard }: BuzzTelegramMessage
+  { botToken, markdown, photoUrl, keyboard }: BuzzTelegramMessage
 ): Promise<void> {
   let body: BuzzResponse | undefined
   let ok = false
   let status = 0
   try {
-    const res = await httpRequest<BuzzResponse>(`${baseUrl.replace(/\/+$/, '')}/notify/telegram/messages`, {
+    const res = await httpRequest<BuzzResponse>(`${baseUrl.replace(/\/+$/, '')}/notify/telegram/me`, {
       method: 'POST',
       headers: { authorization: `Bearer ${apiKey}` },
       json: {
         botToken,
-        chatId,
         text: markdown,
         parseMode: 'MarkdownV2',
         ...(photoUrl ? { photoUrl } : {}),

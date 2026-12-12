@@ -31,9 +31,9 @@ curl -X POST https://<worker-url>/telegram/webhook/set -H "Authorization: Bearer
 | Name | Purpose |
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | bot token from @BotFather |
-| `TELEGRAM_CHAT_ID` | the one chat the bot answers |
+| `TELEGRAM_CHAT_ID` | the one chat the bot answers (not sent to buzz) |
 | `TELEGRAM_WEBHOOK_SECRET` | secret Telegram sends with every webhook call |
-| `NOTIFY_API_KEY` | base-hono-buzz's key: every message is sent through buzz's `POST /notify/telegram/messages` |
+| `NOTIFY_API_KEY` | base-hono-buzz's key: every message is sent through buzz's `POST /notify/telegram/me` (buzz's own `TELEGRAM_CHAT_ID` must be the same chat) |
 | `BUZZ_URL` | text binding, default `https://buzz.tranquthien.workers.dev`; override it in `.env` |
 | `SUPABASE_URL`, `SUPABASE_API_KEY` | vocabulary store (URL and anon key) |
 | `GEMINI_API_KEY` | free Google AI Studio key for the AI example on each word card; `disabled` turns it off |

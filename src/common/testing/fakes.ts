@@ -4,19 +4,19 @@ import { ChatRepository, type ChatMessageOptions } from '../../repositories/chat
 import { StateRepository } from '../../repositories/state.repository.ts'
 import { VocabularyRepository } from '../../repositories/vocabulary.repository.ts'
 
-export type SentMessage = { kind: 'text' | 'photo'; chatId: string; text: string; photoUrl?: string; options: ChatMessageOptions }
+export type SentMessage = { kind: 'text' | 'photo'; text: string; photoUrl?: string; options: ChatMessageOptions }
 
 /** In-memory chat for tests: records what was sent and acknowledged. */
 export class InMemoryChatRepository extends ChatRepository {
   readonly sent: SentMessage[] = []
   readonly acked: string[] = []
 
-  async sendText(chatId: string, text: string, options: ChatMessageOptions = {}): Promise<void> {
-    this.sent.push({ kind: 'text', chatId, text, options })
+  async sendText(text: string, options: ChatMessageOptions = {}): Promise<void> {
+    this.sent.push({ kind: 'text', text, options })
   }
 
-  async sendPhoto(chatId: string, photoUrl: string, text: string, options: ChatMessageOptions = {}): Promise<void> {
-    this.sent.push({ kind: 'photo', chatId, text, photoUrl, options })
+  async sendPhoto(photoUrl: string, text: string, options: ChatMessageOptions = {}): Promise<void> {
+    this.sent.push({ kind: 'photo', text, photoUrl, options })
   }
 
   async ackCallback(callbackQueryId: string): Promise<void> {

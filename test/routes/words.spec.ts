@@ -297,7 +297,7 @@ describe('POST /words/send', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ data: { status: 'sent', word: 'alpha' } })
     expect(bot.chat.sent).toHaveLength(1)
-    expect(bot.chat.sent[0]).toMatchObject({ kind: 'photo', chatId: '42', photoUrl: 'https://img.test/schools__alpha.png' })
+    expect(bot.chat.sent[0]).toMatchObject({ kind: 'photo', photoUrl: 'https://img.test/schools__alpha.png' })
     expect(bot.chat.sent[0]!.options.keyboard?.flat().map((b) => b.callback_data)).toContain('next_word')
     expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'sent', word: 'beta' } })
   })
@@ -321,7 +321,7 @@ describe('POST /words/send', () => {
   it('sends the pick-a-lesson message when the store has no lessons', async () => {
     const bot = makeBot()
     expect(await (await send(bot)).json()).toMatchObject({ data: { status: 'no-lesson' } })
-    expect(bot.chat.sent[0]).toMatchObject({ kind: 'text', chatId: '42' })
+    expect(bot.chat.sent[0]).toMatchObject({ kind: 'text' })
     expect(bot.chat.sent[0]!.text).toContain('all\\_lessons')
   })
 

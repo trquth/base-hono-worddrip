@@ -17,7 +17,7 @@ describe('handleUpdate', () => {
     const bot = makeBot(12)
     expect(await handleUpdate(bot, message('/all_lessons'), CHAT)).toBe(true)
     expect(bot.chat.sent).toHaveLength(1)
-    expect(bot.chat.sent[0]).toMatchObject({ chatId: CHAT, text: '📚 Pick a lesson to begin:' })
+    expect(bot.chat.sent[0]).toMatchObject({ text: '📚 Pick a lesson to begin:' })
     expect(bot.chat.sent[0]!.options.keyboard).toHaveLength(6)
   })
 

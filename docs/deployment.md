@@ -8,9 +8,9 @@ Declared in `cloudflare.config.ts` under `worker.env`. Local values go in `.env`
 |---|---|---|
 | `STATE` | `bindings.kv()` | per-chat bot state. Locally it is a local namespace; for production the `cf` CLI provisions/asks for the namespace on deploy (do not create resources by hand unless asked) |
 | `TELEGRAM_BOT_TOKEN` | `bindings.secret()` | from @BotFather |
-| `TELEGRAM_CHAT_ID` | `bindings.secret()` | the only chat served (your user id from @userinfobot, or a group id) |
+| `TELEGRAM_CHAT_ID` | `bindings.secret()` | the only chat served (your user id from @userinfobot, or a group id): the whitelist for incoming updates and the key of the bot state. It is not sent to buzz, so buzz's own `TELEGRAM_CHAT_ID` must be this same chat |
 | `TELEGRAM_WEBHOOK_SECRET` | `bindings.secret()` | 1-256 chars of `A-Za-z0-9_-`; Telegram echoes it in `X-Telegram-Bot-Api-Secret-Token`. `pnpm generate:key` makes a suitable one |
-| `NOTIFY_API_KEY` | `bindings.secret()` | base-hono-buzz's `NOTIFY_API_KEY`: every message is sent through buzz's `POST /notify/telegram/messages`, so without it nothing is sent (503 `NOT_CONFIGURED`, logged). Buzz must be deployed with that route |
+| `NOTIFY_API_KEY` | `bindings.secret()` | base-hono-buzz's `NOTIFY_API_KEY`: every message is sent through buzz's `POST /notify/telegram/me` (to buzz's owner chat), so without it nothing is sent (503 `NOT_CONFIGURED`, logged). Buzz must be deployed with that route and its `TELEGRAM_CHAT_ID` set to the same chat as this Worker's |
 | `BUZZ_URL` | `bindings.text('https://buzz.tranquthien.workers.dev')` | the buzz notifier; not a secret. Change it in `cloudflare.config.ts` (`.env` sets only the local value). Calling another Worker on the same `workers.dev` zone needs the compatibility flag `global_fetch_strictly_public`, which `cloudflare.config.ts` sets |
 | `SUPABASE_URL` | `bindings.secret()` | project URL, `https://<ref>.supabase.co`; the REST URL `https://<ref>.supabase.co/rest/v1` (as the GAS project stored it) works too |
 | `SUPABASE_API_KEY` | `bindings.secret()` | the project's anon key (the RPC functions and the public image bucket are readable with it) |

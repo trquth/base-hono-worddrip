@@ -36,16 +36,16 @@ async function sendLessons(deps: BotDeps, chatId: string, page: 'first' | 'next'
   const fetchPage = { first: getFirstLessonsPage, next: getNextLessonsPage, previous: getPreviousLessonsPage }[page]
   const data = await fetchPage(deps.vocab, deps.state, chatId)
   if (data.data.length === 0) {
-    await deps.chat.sendText(chatId, noLessonsText, { keyboard: [[reloadButton()]] })
+    await deps.chat.sendText(noLessonsText, { keyboard: [[reloadButton()]] })
     return
   }
-  await deps.chat.sendText(chatId, lessonListText, { keyboard: lessonListKeyboard(data) })
+  await deps.chat.sendText(lessonListText, { keyboard: lessonListKeyboard(data) })
 }
 
 async function sendSelectedLesson(deps: BotDeps, chatId: string, lessonId: string) {
   const lesson = await selectLesson(deps.vocab, deps.state, chatId, lessonId)
   if (!lesson) return
-  await deps.chat.sendText(chatId, selectedLessonText(lesson), { keyboard: startLearningKeyboard() })
+  await deps.chat.sendText(selectedLessonText(lesson), { keyboard: startLearningKeyboard() })
 }
 
 /** What one Next Word sent: a word card, the lesson-done message, or the pick-a-lesson message. */
@@ -58,11 +58,11 @@ async function sendWord(deps: BotDeps, chatId: string): Promise<SentWord> {
 
 async function sendResult(deps: BotDeps, chatId: string, result: NextWordResult): Promise<SentWord> {
   if (result.kind === 'no-lesson') {
-    await deps.chat.sendText(chatId, chooseLessonFirstText)
+    await deps.chat.sendText(chooseLessonFirstText)
     return { status: 'no-lesson' }
   }
   if (result.kind === 'done') {
-    await deps.chat.sendText(chatId, lessonDoneText(result.lesson, result.total), { keyboard: lessonDoneKeyboard() })
+    await deps.chat.sendText(lessonDoneText(result.lesson, result.total), { keyboard: lessonDoneKeyboard() })
     return { status: 'done', total: result.total }
   }
   const { word } = result
@@ -71,8 +71,8 @@ async function sendResult(deps: BotDeps, chatId: string, result: NextWordResult)
   const text = wordMeaningText(word, example)
   const options = { keyboard: wordMeaningKeyboard() }
   // A word without a reachable picture is still worth showing.
-  if (photo) await deps.chat.sendPhoto(chatId, photo, text, options)
-  else await deps.chat.sendText(chatId, text, options)
+  if (photo) await deps.chat.sendPhoto(photo, text, options)
+  else await deps.chat.sendText(text, options)
   return { status: 'sent', word: word.enWord }
 }
 
