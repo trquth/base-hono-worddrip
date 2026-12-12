@@ -79,7 +79,8 @@ describe('deploy workflow: the live link', () => {
     const step = steps.find((s) => s.id === 'deploy')!
     expect(step.run).toContain('set -o pipefail')
     expect(step.run).toContain('--secrets-file .github/deploy.secrets.env')
-    expect(step.run).toContain('workers\\.dev')
+    const workerName = /name: '([^']+)'/.exec(readFileSync('cloudflare.config.ts', 'utf8'))![1]
+    expect(step.run).toContain(`https://${workerName}\\.[A-Za-z0-9.-]+\\.workers\\.dev`)
     expect(step.run).toContain('url=${url:-$WORKER_URL}')
     expect(deployJob.outputs.url).toBe('${{ steps.deploy.outputs.url }}')
     expect(deployJob.environment.url).toBe('${{ steps.deploy.outputs.url || vars.WORKER_URL }}')
@@ -90,5 +91,19 @@ describe('deploy workflow: the live link', () => {
     expect(show.if).toContain('success()')
     expect(show.run).toContain('GITHUB_STEP_SUMMARY')
     expect(show.run).toContain('::notice')
+  })
+})
+
+describe('deploy workflow: the link is the Worker own link', () => {
+  it('skips the BUZZ_URL binding that cf deploy prints and takes the Worker URL', () => {
+    const run: string = deployJob.steps.find((s: { id?: string }) => s.id === 'deploy').run
+    const pattern = /grep -oE '([^']+)'/.exec(run)![1]!
+    const log = [
+      'env.BUZZ_URL ("https://buzz.tranquthien.workers.dev")  Environment Variable',
+      'Uploaded worddrip (7 sec)',
+      '  https://worddrip.tranquthien.workers.dev'
+    ].join('\n')
+    const found = log.match(new RegExp(pattern))
+    expect(found?.[0]).toBe('https://worddrip.tranquthien.workers.dev')
   })
 })

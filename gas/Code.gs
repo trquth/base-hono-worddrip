@@ -7,7 +7,7 @@
  *
  * Setup (see gas/README.md):
  *   1. Project Settings → Script Properties: API_KEY (required, the Worker's API_KEY) and WORKER_URL (required, the
- *      Worker's https URL, e.g. https://base-hono-worddrip.<subdomain>.workers.dev).
+ *      Worker's https URL, e.g. https://worddrip.<subdomain>.workers.dev).
  *   2. Run checkSetup, then installTriggers once, and authorize when asked.
  *
  * Secrets live in Script Properties only: never write the key in this file, and never log it.

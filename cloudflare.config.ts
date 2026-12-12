@@ -3,7 +3,7 @@ import * as entrypoint from './src/index.ts' with { type: 'cf-worker' }
 
 export default defineConfig({
   worker: {
-    name: 'base-hono-worddrip',
+    name: 'worddrip',
     compatibilityDate: '2026-10-06',
     // worddrip and buzz share the tranquthien.workers.dev zone: without this flag Cloudflare refuses a Worker's fetch
     // to another Worker on the same zone (error 1042), so every message sent through buzz would fail.

@@ -20,7 +20,7 @@ Sends a word to Telegram several times a day by calling the Worker's `POST /word
    | Property | Value |
    |---|---|
    | `API_KEY` | the Worker's `API_KEY` (the same value as `.env` and the Worker secret) |
-   | `WORKER_URL` | the deployed Worker's https URL, e.g. `https://base-hono-worddrip.<subdomain>.workers.dev` (required: there is no default) |
+   | `WORKER_URL` | the deployed Worker's https URL, e.g. `https://worddrip.<subdomain>.workers.dev` (required: there is no default) |
 
 4. In the editor, run **`checkSetup`** and authorize when asked. The log should show `GET /health → 200` and `GET /health/supabase → 200 (API_KEY accepted, Supabase connected)`; nothing is sent to Telegram.
 5. Pick a lesson in Telegram (`/all_lessons`), then run **`sendWord`** once: one word card arrives in the chat.

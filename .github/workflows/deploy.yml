@@ -161,7 +161,7 @@ jobs:
         run: |
           set -o pipefail
           pnpm exec cf deploy --prebuilt --secrets-file .github/deploy.secrets.env 2>&1 | tee "$RUNNER_TEMP/deploy.log"
-          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1 || true)
+          url=$(grep -oE 'https://worddrip\.[A-Za-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1 || true)
           echo "url=${url:-$WORKER_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Show the link

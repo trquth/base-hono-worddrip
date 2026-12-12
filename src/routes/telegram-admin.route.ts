@@ -9,7 +9,7 @@ const setBodySchema = z
   .object({
     url: z.url({ protocol: /^https$/ }).max(500).optional().openapi({
       description: "Public https URL Telegram should call. Defaults to this Worker's own `/telegram/webhook`.",
-      example: 'https://base-hono-worddrip.example.workers.dev/telegram/webhook'
+      example: 'https://worddrip.example.workers.dev/telegram/webhook'
     })
   })
   .openapi('SetWebhookBody')
