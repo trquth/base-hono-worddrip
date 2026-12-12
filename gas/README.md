@@ -19,8 +19,8 @@ Sends a word to Telegram several times a day by calling the Worker's `POST /word
 
    | Property | Value |
    |---|---|
-   | `API_KEY` | the Worker's `API_KEY` (the same value as `.env` and the Worker secret) |
-   | `WORKER_URL` | the deployed Worker's https URL, e.g. `https://worddrip.<subdomain>.workers.dev` (required: there is no default) |
+   | `API_KEY` | optional when pushing from GitHub: the push writes the repository secret `API_KEY` into `Code.gs`. Set it here (the Worker's `API_KEY`, the same value as `.env` and the Worker secret) when you pasted the code by hand or have no such secret; a Script Property overrides the stamped value |
+   | `WORKER_URL` | optional when pushing from GitHub: the push writes the repository variable `WORKER_URL` into `Code.gs`. Set it here (the deployed Worker's https URL, e.g. `https://worddrip.<subdomain>.workers.dev`) when you pasted the code by hand or have no variable; a Script Property overrides the stamped value |
 
 4. In the editor, run **`checkSetup`** and authorize when asked. The log should show `GET /health → 200` and `GET /health/supabase → 200 (API_KEY accepted, Supabase connected)`; nothing is sent to Telegram.
 5. Pick a lesson in Telegram (`/all_lessons`), then run **`sendWord`** once: one word card arrives in the chat.
@@ -48,6 +48,8 @@ or Actions → Push Apps Script → Run workflow. It pushes what is on `origin/m
    |---|---|---|
    | Secret | `CLASPRC_JSON` | the whole contents of `~/.clasprc.json` (it holds a Google refresh token: never share or print it) |
    | Variable (or secret) | `GAS_SCRIPT_ID` | the Script ID, at the repository level: not under Settings → Environments |
+   | Secret | `API_KEY` | the Worker's `API_KEY` (already there for the Worker deploy); the push writes it into the pushed `Code.gs`, never into the repository. **Anyone who can open the Apps Script project can then read it**, and it stays in the project's saved versions: keep the project private |
+   | Variable | `WORKER_URL` | the Worker's https origin, e.g. `https://worddrip.tranquthien.workers.dev` (no path); the push writes it into `Code.gs`, so no Script Property is needed. Not a secret |
 
 4. Run `pnpm gas:push` once, then run `installTriggers` in the editor if not done yet.
 
@@ -60,7 +62,7 @@ A push replaces **every** file of the target project with `Code.gs` and `appsscr
 1. **Back it up**: Overview (ⓘ) → **Make a copy**.
 2. Set the repository **variable** `GAS_SCRIPT_ID` to its Script ID (Project Settings → IDs), and delete any **secret** `GAS_SCRIPT_ID`: a secret with the same value makes GitHub mask the id (`***`) in the run.
 3. `pnpm gas:push --watch`, then reload the editor: only `Code.gs` and `appsscript.json` remain.
-4. **Triggers**: delete the old ones (their functions no longer exist), then set `API_KEY` and `WORKER_URL` in Script Properties, run `checkSetup` and `installTriggers`.
+4. **Triggers**: delete the old ones (their functions no longer exist), then set `API_KEY` and `WORKER_URL` in Script Properties only if the repository secret and variable are not set, run `checkSetup` and `installTriggers`.
 5. The old web app (`doPost`) is gone: point Telegram at the Worker (`POST /telegram/webhook/set`, see [docs/deployment.md](../docs/deployment.md)). The old code held the bot token and the Supabase key in plain text and the project history keeps them: revoke that bot token with @BotFather if you have not.
 
 ## Telegram report
@@ -88,4 +90,4 @@ After every push, the workflow's last job ("Report the result") sends the outcom
 | 502 `SUPABASE_ERROR` | the Worker could not read the vocabulary: run `checkSetup`, which shows the reason and a hint |
 | 502 `TELEGRAM_ERROR` | buzz or Telegram failed; the next run retries |
 
-When `API_KEY` is rotated, update the Script Property too. To stop the words, run `removeTriggers`.
+When `API_KEY` is rotated (`pnpm generate:key`), update the Worker secret and the GitHub secret `API_KEY`, deploy, then run `pnpm gas:push` again (or update the Script Property if you use one). Old saved versions of the Apps Script project still contain the old key, which no longer works. To stop the words, run `removeTriggers`.

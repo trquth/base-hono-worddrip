@@ -6,11 +6,14 @@
  * finished it sends the lesson-done message; with no lesson selected it sends "choose a lesson first".
  *
  * Setup (see gas/README.md):
- *   1. Project Settings → Script Properties: API_KEY (required, the Worker's API_KEY) and WORKER_URL (required, the
- *      Worker's https URL, e.g. https://worddrip.<subdomain>.workers.dev).
+ *   1. The GitHub push writes the Worker's https URL (e.g. https://worddrip.<subdomain>.workers.dev) into WORKER_URL
+ *      and the Worker's API_KEY into API_KEY below, from the repository variable WORKER_URL and the repository secret
+ *      API_KEY. A Script Property of the same name (Project Settings → Script Properties), if you set one, overrides
+ *      it; if you paste this file by hand, the two Script Properties are required.
  *   2. Run checkSetup, then installTriggers once, and authorize when asked.
  *
- * Secrets live in Script Properties only: never write the key in this file, and never log it.
+ * The repository never contains the key: API_KEY below is empty here and is filled in only in the pushed copy.
+ * Anyone who can open the Apps Script project can read it, so keep the project private. Never log the key.
  */
 
 /** Whole hours (0-23, Vietnam time) at which to send a word. One daily trigger per hour; each fires within that hour. */
@@ -18,6 +21,14 @@ var HOURS = [7, 11, 14, 17, 21];
 
 /** The project version (package.json) this file was pushed from; .github/workflows/gas.yml writes it on every push. */
 var VERSION = 'dev';
+
+/** The Worker's https URL; .github/workflows/gas.yml writes it on every push from the repository variable WORKER_URL.
+ *  Empty in the repository: the Script Property WORKER_URL (checked first) must then be set. */
+var WORKER_URL = '';
+
+/** The Worker's API_KEY; .github/workflows/gas.yml writes it on every push from the repository secret API_KEY.
+ *  Empty in the repository, and never logged: the Script Property API_KEY (checked first) must be set when it is empty. */
+var API_KEY = '';
 
 var TIME_ZONE = 'Asia/Ho_Chi_Minh';
 var HANDLER = 'sendWord';
@@ -103,15 +114,19 @@ function callWorker_(method, path, payload) {
 }
 
 function apiKey_() {
-  var key = PropertiesService.getScriptProperties().getProperty('API_KEY');
-  if (!key) throw new Error('API_KEY is not set: add it under Project Settings → Script Properties.');
+  var key = PropertiesService.getScriptProperties().getProperty('API_KEY') || API_KEY;
+  if (!key) {
+    throw new Error('API_KEY is not set: add it under Project Settings → Script Properties, or set the API_KEY repository secret and push again.');
+  }
   return key.trim();
 }
 
 function workerUrl_() {
-  var url = (PropertiesService.getScriptProperties().getProperty('WORKER_URL') || '').trim().replace(/\/+$/, '');
+  var url = (PropertiesService.getScriptProperties().getProperty('WORKER_URL') || WORKER_URL || '').trim().replace(/\/+$/, '');
   if (!/^https:\/\//.test(url)) {
-    throw new Error("WORKER_URL is not set: add the Worker's https URL under Project Settings → Script Properties.");
+    throw new Error(
+      "WORKER_URL is not set: add the Worker's https URL under Project Settings → Script Properties, or set the WORKER_URL repository variable and push again."
+    );
   }
   return url;
 }
